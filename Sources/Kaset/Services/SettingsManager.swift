@@ -215,8 +215,8 @@ final class SettingsManager {
 
         var displayName: String {
             switch self {
-            case .skipForwardBackward: "Skip Forward/Backward"
-            case .nextPreviousTrack: "Next/Previous Track"
+            case .skipForwardBackward: String(localized: "Skip Forward/Backward")
+            case .nextPreviousTrack: String(localized: "Next/Previous Track")
             }
         }
     }
@@ -289,9 +289,9 @@ final class SettingsManager {
             UserDefaults.standard.set(self.rememberPlaybackSettings, forKey: Keys.rememberPlaybackSettings)
             // Clear stale values when setting is disabled to prevent unexpected restoration
             if !self.rememberPlaybackSettings {
-                UserDefaults.standard.removeObject(forKey: "playerShuffleEnabled")
-                UserDefaults.standard.removeObject(forKey: "playerShuffleMode")
-                UserDefaults.standard.removeObject(forKey: "playerRepeatMode")
+                UserDefaults.standard.removeObject(forKey: PlayerService.shuffleEnabledKey)
+                UserDefaults.standard.removeObject(forKey: PlayerService.shuffleModeKey)
+                UserDefaults.standard.removeObject(forKey: PlayerService.repeatModeKey)
             }
         }
     }

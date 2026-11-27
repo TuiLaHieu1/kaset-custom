@@ -25,6 +25,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
     /// Target size for image downsampling. Images are downsampled to this size to reduce memory usage.
     /// Pass the actual display size of the image for optimal memory efficiency.
     var targetSize: CGSize = .init(width: 320, height: 320)
+    var animatesAppearance = true
     /// Optional callback invoked when an image load fails.
     var onFailure: (@MainActor () -> Void)?
     @ViewBuilder let content: (Image) -> Content
@@ -41,7 +42,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
     /// Whether to animate the image appearance.
     private var shouldAnimate: Bool {
-        !self.accessibilityReduceMotion
+        self.animatesAppearance && !self.accessibilityReduceMotion
     }
 
     /// A synchronous memory-cache hit for the current request, if the async load hasn't landed yet.

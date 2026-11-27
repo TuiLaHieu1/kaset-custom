@@ -271,8 +271,8 @@ struct MiniPlayerWebView: NSViewRepresentable {
         // Remove existing handler if present to avoid duplicates, then add fresh one
         // This handles the case where makeNSView is called multiple times
         let contentController = webView.configuration.userContentController
-        contentController.removeScriptMessageHandler(forName: "miniPlayer")
-        contentController.add(context.coordinator, name: "miniPlayer")
+        contentController.removeScriptMessageHandler(forName: WebMessageHandler.miniPlayer)
+        contentController.add(context.coordinator, name: WebMessageHandler.miniPlayer)
 
         // Ensure WebView is in this container
         SingletonPlayerWebView.shared.ensureInHierarchy(container: container)
@@ -292,7 +292,7 @@ struct MiniPlayerWebView: NSViewRepresentable {
         // WebView is managed by SingletonPlayerWebView.shared - it persists
         // Remove the message handler to avoid duplicate handlers
         SingletonPlayerWebView.shared.webView?.configuration.userContentController
-            .removeScriptMessageHandler(forName: "miniPlayer")
+            .removeScriptMessageHandler(forName: WebMessageHandler.miniPlayer)
     }
 
     // MARK: - Coordinator
@@ -644,7 +644,7 @@ final class SingletonPlayerWebView {
         self.playbackBridgeMultiplexer = playbackBridgeMultiplexer
         configuration.userContentController.add(
             playbackBridgeMultiplexer,
-            name: "singletonPlayer"
+            name: WebMessageHandler.singletonPlayer
         )
 
         // Dynamic startup state is refreshed before each full page load so the
@@ -783,7 +783,7 @@ final class SingletonPlayerWebView {
             webView.load(URLRequest(url: blankURL))
         }
         webView.configuration.userContentController.removeScriptMessageHandler(
-            forName: "singletonPlayer"
+            forName: WebMessageHandler.singletonPlayer
         )
         webView.navigationDelegate = nil
         webView.removeFromSuperview()
@@ -890,7 +890,7 @@ final class SingletonPlayerWebView {
             && self.documentGeneration.accepts(generation: self.documentGeneration.currentGeneration)
             && WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                 webView.url,
-                host: "music.youtube.com"
+                host: WebKitManager.musicHost
             )
         guard canUseRouter else {
             self.startFullPageNavigation(
@@ -968,7 +968,7 @@ final class SingletonPlayerWebView {
     nonisolated static func youtubeMusicWatchURL(videoId: String) -> URL? {
         var components = URLComponents()
         components.scheme = "https"
-        components.host = "music.youtube.com"
+        components.host = WebKitManager.musicHost
         components.path = "/watch"
         components.queryItems = [URLQueryItem(name: "v", value: videoId)]
         return components.url
@@ -1032,7 +1032,7 @@ final class SingletonPlayerWebView {
         guard let webView else { return }
 
         let host = webView.url?.host ?? ""
-        guard host == "music.youtube.com" || host == "www.music.youtube.com" else {
+        guard host == WebKitManager.musicHost || host == "www.music.youtube.com" else {
             self.logger.debug("Router unavailable (host: \(host, privacy: .public)); falling back to full load")
             self.pendingRouterNavigation = nil
             self.startRouterFallbackFullPageNavigation(videoId: videoId, on: webView)
@@ -1241,7 +1241,7 @@ final class SingletonPlayerWebView {
     }
 
     nonisolated static func homePreloadURL(documentGeneration: UInt64) -> URL? {
-        var components = URLComponents(string: "https://music.youtube.com/")
+        var components = URLComponents(string: "https://\(WebKitManager.musicHost)/")
         components?.queryItems = [
             URLQueryItem(
                 name: WebPlaybackDocumentGeneration.urlQueryKey,
@@ -1257,12 +1257,12 @@ final class SingletonPlayerWebView {
             URLComponents(url: $0, resolvingAgainstBaseURL: false)
         }) else { return false }
         return components.scheme?.lowercased() == "https"
-            && components.host?.lowercased() == "music.youtube.com"
+            && components.host?.lowercased() == WebKitManager.musicHost
             && (components.path.isEmpty || components.path == "/")
     }
 
     nonisolated static func playbackURL(videoId: String, documentGeneration: UInt64) -> URL? {
-        var components = URLComponents(string: "https://music.youtube.com/watch")
+        var components = URLComponents(string: "https://\(WebKitManager.musicHost)/watch")
         components?.queryItems = [
             URLQueryItem(name: "v", value: videoId),
             URLQueryItem(
@@ -1436,7 +1436,7 @@ extension SingletonPlayerWebView {
         sourceScheme: String,
         sourceHost: String
     ) -> Bool {
-        isMainFrame && sourceScheme == "https" && sourceHost == "music.youtube.com"
+        isMainFrame && sourceScheme == "https" && sourceHost == WebKitManager.musicHost
     }
 
     nonisolated static func acceptsMainFrameResponse(
@@ -1449,14 +1449,14 @@ extension SingletonPlayerWebView {
            (200 ..< 300).contains(response.statusCode),
            let url = response.url,
            url.scheme?.lowercased() == "https",
-           url.host?.lowercased() == "music.youtube.com",
+           url.host?.lowercased() == WebKitManager.musicHost,
            url.path.isEmpty || url.path == "/"
         {
             return true
         }
         return WebPlaybackDocumentGeneration.acceptsMainFrameResponse(
             response,
-            expectedHost: "music.youtube.com",
+            expectedHost: WebKitManager.musicHost,
             expectedVideoID: expectedVideoID,
             allowsInternalBlank: documentGeneration.ownsBlankNavigation(response.url)
         )
@@ -1547,7 +1547,7 @@ extension SingletonPlayerWebView {
         guard let currentVideoId = self.currentVideoId else { return }
         _ = self.documentGeneration.recordSuccessfulPlaybackResponse(
             url: response.url,
-            host: "music.youtube.com",
+            host: WebKitManager.musicHost,
             videoID: currentVideoId
         )
     }
@@ -1576,7 +1576,7 @@ extension SingletonPlayerWebView {
            self.documentGeneration.inFlightGeneration == nil,
            let url = navigationAction.request.url,
            url.scheme?.lowercased() == "https",
-           url.host?.lowercased() == "music.youtube.com",
+           url.host?.lowercased() == WebKitManager.musicHost,
            url.path.isEmpty || url.path == "/"
         {
             self.webKitManager?.extensionHostWebViewWillNavigate(webView, to: url)
@@ -1606,7 +1606,7 @@ extension SingletonPlayerWebView {
                 navigationAction.request,
                 currentURL: webView.url,
                 generation: inFlightGeneration,
-                playbackHost: "music.youtube.com",
+                playbackHost: WebKitManager.musicHost,
                 committedIntermediaryGeneration: self.documentGeneration.committedIntermediaryGeneration
             ) else {
                 decisionHandler(.cancel)
@@ -1656,7 +1656,7 @@ extension SingletonPlayerWebView {
         guard self.documentGeneration.startNavigation(generation) else { return }
         if WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
             webView.url,
-            host: "music.youtube.com"
+            host: WebKitManager.musicHost
         ), let url = request.url {
             webView.evaluateJavaScript(
                 WebPlaybackDocumentGeneration.locationReplacementScript(for: url)
@@ -1753,7 +1753,7 @@ extension SingletonPlayerWebView {
                 == self.documentGeneration.inFlightGeneration
                 && WebPlaybackDocumentGeneration.isAllowedPlaybackNavigationURL(
                     webView.url,
-                    playbackHost: "music.youtube.com"
+                    playbackHost: WebKitManager.musicHost
                 ) ? self.documentGeneration.inFlightGeneration : nil)
         guard Self.acceptsDocumentNavigationStart(
             isCancelled: false,
@@ -1829,7 +1829,7 @@ extension SingletonPlayerWebView {
         if let currentVideoId = self.currentVideoId,
            WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                webView.url,
-               host: "music.youtube.com",
+               host: WebKitManager.musicHost,
                videoID: currentVideoId
            )
         {
@@ -1927,7 +1927,7 @@ extension SingletonPlayerWebView {
         if !trackedNavigation.didActivatePlaybackOrigin {
             return WebPlaybackDocumentGeneration.isAllowedPlaybackNavigationURL(
                 webView.url,
-                playbackHost: "music.youtube.com"
+                playbackHost: WebKitManager.musicHost
             ) && trackedNavigation.generation == self.documentGeneration.inFlightGeneration
         }
         guard self.documentGeneration.canFinishNavigation(
@@ -1974,7 +1974,7 @@ extension SingletonPlayerWebView {
             && self.documentGeneration.inFlightGeneration == nil
             && WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                 webView.url,
-                host: "music.youtube.com"
+                host: WebKitManager.musicHost
             )
         guard finishedTrackedNavigation || finishedHomePreload else { return false }
         self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)

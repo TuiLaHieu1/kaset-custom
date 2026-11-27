@@ -177,8 +177,8 @@ struct ExtensionsSettingsView: View {
         DiagnosticsLogger.extensions.info("presentOpenPanel() called")
 
         let panel = NSOpenPanel()
-        panel.title = "Select Extension Folder"
-        panel.message = "Select the folder containing the extension's 'manifest.json' file."
+        panel.title = String(localized: "Select Extension Folder")
+        panel.message = String(localized: "Select the folder containing the extension's 'manifest.json' file.")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false

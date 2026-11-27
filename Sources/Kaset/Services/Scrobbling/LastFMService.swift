@@ -18,10 +18,19 @@ final class LastFMService: ScrobbleServiceProtocol {
 
     /// Base URL for the Cloudflare Worker proxy.
     /// Configure via `KASET_LASTFM_WORKER_URL` environment variable or Info.plist.
-    private let workerBaseURL: URL
+    private let workerBaseURL: URL?
+    /// Environment variable that overrides the worker base URL.
+    private static let workerURLEnvironmentVariable = "KASET_LASTFM_WORKER_URL"
+    /// Info.plist key that overrides the worker base URL.
+    private static let workerURLInfoPlistKey = "LastFMWorkerURL"
+    /// Default hosted Cloudflare Worker base URL, used when no override is configured.
+    private static let defaultWorkerBaseURL = URL(string: "https://kaset-lastfm.sozercan.workers.dev")
 
     /// Session key for authenticated Last.fm API calls.
     private var sessionKey: String?
+
+    /// Incremented by every `authenticate()` and `disconnect()` so stale in-flight attempts can detect they were superseded.
+    private var authGeneration = 0
 
     // swiftformat:disable modifierOrder
     /// Task for polling auth session, cancelled on deinit or disconnect.
@@ -44,17 +53,17 @@ final class LastFMService: ScrobbleServiceProtocol {
         // Resolve worker URL from parameter, environment, or bundle
         if let url = workerBaseURL {
             self.workerBaseURL = url
-        } else if let envURL = ProcessInfo.processInfo.environment["KASET_LASTFM_WORKER_URL"],
+        } else if let envURL = ProcessInfo.processInfo.environment[Self.workerURLEnvironmentVariable],
                   let url = URL(string: envURL)
         {
             self.workerBaseURL = url
-        } else if let bundleURL = Bundle.main.object(forInfoDictionaryKey: "LastFMWorkerURL") as? String,
+        } else if let bundleURL = Bundle.main.object(forInfoDictionaryKey: Self.workerURLInfoPlistKey) as? String,
                   let url = URL(string: bundleURL)
         {
             self.workerBaseURL = url
         } else {
-            // Placeholder — must be configured before use
-            self.workerBaseURL = URL(string: "https://kaset-lastfm.sozercan.workers.dev")!
+            // Falls back to the default hosted worker when no override is configured.
+            self.workerBaseURL = Self.defaultWorkerBaseURL
         }
     }
 
@@ -80,16 +89,24 @@ final class LastFMService: ScrobbleServiceProtocol {
     /// 2. Opens the Last.fm authorization page in the user's browser
     /// 3. Polls for session key completion
     func authenticate() async throws {
+        // A newer authenticate() or disconnect() bumps the generation, which turns this call into a no-op
+        // after its next suspension point.
+        self.authGeneration &+= 1
+        let generation = self.authGeneration
+        self.authPollingTask?.cancel()
+        self.authPollingTask = nil
         self.authState = .authenticating
         self.logger.info("Starting Last.fm authentication")
 
         do {
             // Step 1: Get auth token
             let token = try await self.getAuthToken()
+            guard generation == self.authGeneration else { return }
             self.logger.debug("Received auth token")
 
             // Step 2: Get auth URL from Worker and open in browser
             let authURL = try await self.getAuthURL(token: token)
+            guard generation == self.authGeneration else { return }
             NSWorkspace.shared.open(authURL)
             self.logger.info("Opened Last.fm authorization page in browser")
 
@@ -100,6 +117,8 @@ final class LastFMService: ScrobbleServiceProtocol {
                 await self.pollForSession(token: token)
             }
         } catch {
+            // A superseded or disconnected attempt must not overwrite the newer state.
+            guard generation == self.authGeneration else { return }
             self.authState = .error(error.localizedDescription)
             self.logger.error("Authentication failed: \(error.localizedDescription)")
             throw error
@@ -108,6 +127,7 @@ final class LastFMService: ScrobbleServiceProtocol {
 
     /// Disconnects from Last.fm and clears stored credentials.
     func disconnect() async {
+        self.authGeneration &+= 1
         self.authPollingTask?.cancel()
         self.authPollingTask = nil
         self.sessionKey = nil
@@ -135,7 +155,7 @@ final class LastFMService: ScrobbleServiceProtocol {
         }
 
         let bodyData = try JSONSerialization.data(withJSONObject: body)
-        let response = try await self.postJSON(endpoint: "nowplaying", bodyData: bodyData, baseURL: self.workerBaseURL)
+        let response = try await self.postJSON(endpoint: "nowplaying", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
         try self.checkForErrors(response)
 
         self.logger.debug("Now playing: \(track.title) by \(track.artist)")
@@ -172,7 +192,7 @@ final class LastFMService: ScrobbleServiceProtocol {
         ]
 
         let bodyData = try JSONSerialization.data(withJSONObject: body)
-        let response = try await self.postJSON(endpoint: "scrobble", bodyData: bodyData, baseURL: self.workerBaseURL)
+        let response = try await self.postJSON(endpoint: "scrobble", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
         try self.checkForErrors(response)
 
         self.logger.info("Scrobbled \(tracks.count) track(s)")
@@ -191,7 +211,7 @@ final class LastFMService: ScrobbleServiceProtocol {
         let bodyData = try JSONSerialization.data(withJSONObject: body)
 
         do {
-            let response = try await self.postJSON(endpoint: "auth/validate", bodyData: bodyData, baseURL: self.workerBaseURL)
+            let response = try await self.postJSON(endpoint: "auth/validate", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
             // Check for Last.fm error in response body
             if response["error"] != nil {
                 self.logger.warning("Session validation failed")
@@ -205,9 +225,18 @@ final class LastFMService: ScrobbleServiceProtocol {
 
     // MARK: - Auth Helpers
 
+    /// Returns the configured worker base URL, or throws when none could be resolved.
+    private func requireWorkerBaseURL() throws -> URL {
+        guard let workerBaseURL else {
+            throw ScrobbleError.serviceUnavailable
+        }
+        return workerBaseURL
+    }
+
     private func getAuthToken() async throws -> String {
-        let url = self.workerBaseURL.appendingPathComponent("auth/token")
-        let (data, _) = try await self.session.data(from: url)
+        let url = try self.requireWorkerBaseURL().appendingPathComponent("auth/token")
+        let (data, response) = try await self.session.data(from: url)
+        try Self.requireSuccessStatus(response)
 
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let token = json["token"] as? String
@@ -219,11 +248,12 @@ final class LastFMService: ScrobbleServiceProtocol {
     }
 
     private func getAuthURL(token: String) async throws -> URL {
-        let url = self.workerBaseURL
+        let url = try self.requireWorkerBaseURL()
             .appendingPathComponent("auth/url")
             .appending(queryItems: [URLQueryItem(name: "token", value: token)])
 
-        let (data, _) = try await self.session.data(from: url)
+        let (data, response) = try await self.session.data(from: url)
+        try Self.requireSuccessStatus(response)
 
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let urlString = json["url"] as? String,
@@ -232,18 +262,48 @@ final class LastFMService: ScrobbleServiceProtocol {
             throw ScrobbleError.invalidResponse("Missing auth URL in response")
         }
 
+        guard Self.isTrustedAuthURL(authURL) else {
+            throw ScrobbleError.invalidResponse("Untrusted auth URL in response")
+        }
+
         return authURL
     }
 
+    /// Throws `ScrobbleError.invalidResponse` unless the response is HTTP 2xx.
+    private static func requireSuccessStatus(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else {
+            throw ScrobbleError.invalidResponse("Non-HTTP response")
+        }
+        guard (200 ..< 300).contains(http.statusCode) else {
+            throw ScrobbleError.invalidResponse("HTTP status \(http.statusCode)")
+        }
+    }
+
+    /// Only https URLs on last.fm (or a subdomain) may be opened in the browser.
+    static func isTrustedAuthURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased()
+        else {
+            return false
+        }
+        return host == "last.fm" || host.hasSuffix(".last.fm")
+    }
+
+    /// Interval between Last.fm authorization polls (2 s).
+    private static let authPollInterval: Duration = .seconds(2)
+
+    /// Maximum number of authorization polls (count); 60 × 2 s = 120 s total.
+    private static let authPollMaxAttempts = 60
+
     private func pollForSession(token: String) async {
-        let maxAttempts = 60 // 60 × 2s = 120s
+        let maxAttempts = Self.authPollMaxAttempts
         var attempts = 0
 
         while !Task.isCancelled, attempts < maxAttempts {
             attempts += 1
 
             do {
-                try await Task.sleep(for: .seconds(2))
+                try await Task.sleep(for: Self.authPollInterval)
             } catch {
                 // Task was cancelled
                 return
@@ -252,7 +312,7 @@ final class LastFMService: ScrobbleServiceProtocol {
             guard !Task.isCancelled else { return }
 
             do {
-                let url = self.workerBaseURL
+                let url = try self.requireWorkerBaseURL()
                     .appendingPathComponent("auth/session")
                     .appending(queryItems: [URLQueryItem(name: "token", value: token)])
 
@@ -272,8 +332,17 @@ final class LastFMService: ScrobbleServiceProtocol {
                    let key = session["key"] as? String,
                    let name = session["name"] as? String
                 {
-                    try self.credentialStore.saveLastFMSessionKey(key)
-                    try self.credentialStore.saveLastFMUsername(name)
+                    // Keychain failures are not transient network errors: surface them instead of polling on.
+                    do {
+                        try self.credentialStore.saveLastFMSessionKey(key)
+                        try self.credentialStore.saveLastFMUsername(name)
+                    } catch {
+                        self.credentialStore.removeLastFMCredentials()
+                        self.authState = .error(String(localized: "Couldn't save your Last.fm login to the Keychain. Please try again."))
+                        // The session key is deliberately not logged.
+                        self.logger.error("Failed to store Last.fm credentials in Keychain: \(error.localizedDescription)")
+                        return
+                    }
                     self.sessionKey = key
                     self.authState = .connected(username: name)
                     self.logger.info("Successfully authenticated as: \(name)")

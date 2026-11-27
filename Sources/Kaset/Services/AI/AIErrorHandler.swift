@@ -291,9 +291,9 @@ enum AIErrorHandler {
     /// - Returns: A formatted string suitable for UI display.
     static func userMessage(for error: AIError) -> String {
         if let suggestion = error.recoverySuggestion {
-            return "\(error.errorDescription ?? "Error"). \(suggestion)"
+            return "\(error.errorDescription ?? String(localized: "Error")). \(suggestion)"
         }
-        return error.errorDescription ?? "An error occurred"
+        return error.errorDescription ?? String(localized: "An error occurred")
     }
 
     /// Logs an error with appropriate severity and returns a display message.

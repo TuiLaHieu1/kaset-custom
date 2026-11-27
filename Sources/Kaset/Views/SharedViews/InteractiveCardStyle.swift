@@ -47,6 +47,7 @@ struct InteractiveCardStyle: ButtonStyle {
 
         if self.tracksHover {
             label.onHover { hovering in
+                guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
                 self.isHovering = hovering
             }
         } else {
@@ -79,6 +80,7 @@ struct InteractiveRowStyle: ButtonStyle {
         if self.isHovered == nil {
             self.highlightedLabel(configuration, isHovered: self.isHovering)
                 .onHover { hovering in
+                    guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
                     self.isHovering = hovering
                 }
         } else {
@@ -140,6 +142,7 @@ struct ChipButtonStyle: ButtonStyle {
             .animation(AppAnimation.spring, value: configuration.isPressed)
             .animation(AppAnimation.spring, value: self.isHovering)
             .onHover { hovering in
+                guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
                 self.isHovering = hovering
             }
     }

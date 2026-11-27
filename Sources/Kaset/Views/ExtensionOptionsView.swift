@@ -16,19 +16,19 @@ struct ExtensionOptionsView: NSViewRepresentable {
                 var oldError = console.error;
                 var oldWarn = console.warn;
                 console.log = function() {
-                    window.webkit.messageHandlers.optionsDebug.postMessage("LOG: " + Array.from(arguments).join(" "));
+                    window.webkit.messageHandlers.\(WebMessageHandler.optionsDebug).postMessage("LOG: " + Array.from(arguments).join(" "));
                     oldLog.apply(console, arguments);
                 };
                 console.error = function() {
-                    window.webkit.messageHandlers.optionsDebug.postMessage("ERROR: " + Array.from(arguments).join(" "));
+                    window.webkit.messageHandlers.\(WebMessageHandler.optionsDebug).postMessage("ERROR: " + Array.from(arguments).join(" "));
                     oldError.apply(console, arguments);
                 };
                 console.warn = function() {
-                    window.webkit.messageHandlers.optionsDebug.postMessage("WARN: " + Array.from(arguments).join(" "));
+                    window.webkit.messageHandlers.\(WebMessageHandler.optionsDebug).postMessage("WARN: " + Array.from(arguments).join(" "));
                     oldWarn.apply(console, arguments);
                 };
                 window.onerror = function(msg, url, line, col, error) {
-                    window.webkit.messageHandlers.optionsDebug.postMessage("UNCAUGHT ERROR: " + msg + " at " + url + ":" + line + ":" + col);
+                    window.webkit.messageHandlers.\(WebMessageHandler.optionsDebug).postMessage("UNCAUGHT ERROR: " + msg + " at " + url + ":" + line + ":" + col);
                     return false;
                 };
             })();
@@ -37,7 +37,8 @@ struct ExtensionOptionsView: NSViewRepresentable {
             forMainFrameOnly: true
         )
         config.userContentController.addUserScript(consoleProxyScript)
-        config.userContentController.add(context.coordinator, name: "optionsDebug")
+        config.userContentController.removeScriptMessageHandler(forName: WebMessageHandler.optionsDebug)
+        config.userContentController.add(context.coordinator, name: WebMessageHandler.optionsDebug)
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isInspectable = true
@@ -58,13 +59,21 @@ struct ExtensionOptionsView: NSViewRepresentable {
         }
     }
 
+    static func dismantleNSView(_ webView: WKWebView, coordinator _: Coordinator) {
+        // WKUserContentController retains its message handlers strongly, so remove ours explicitly.
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: WebMessageHandler.optionsDebug)
+        webView.configuration.userContentController.removeAllUserScripts()
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
 
     class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            if message.name == "optionsDebug" {
+            if message.name == WebMessageHandler.optionsDebug {
                 DiagnosticsLogger.extensions.info("Options Console: \(String(describing: message.body))")
             }
         }

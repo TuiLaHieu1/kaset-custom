@@ -66,7 +66,7 @@ enum URLHandler {
     /// Checks if a URL is a YouTube Music URL.
     private static func isYouTubeMusicURL(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
-        return host == "music.youtube.com" || host == "www.music.youtube.com"
+        return host == WebKitManager.musicHost || host == "www.music.youtube.com"
     }
 
     /// Parses regular YouTube video URLs:
@@ -79,7 +79,7 @@ enum URLHandler {
             return videoId.isEmpty ? nil : .youtubeVideo(videoId: videoId)
         }
 
-        guard host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" else {
+        guard host == "youtube.com" || host == YouTubeClient.host || host == "m.youtube.com" else {
             return nil
         }
 

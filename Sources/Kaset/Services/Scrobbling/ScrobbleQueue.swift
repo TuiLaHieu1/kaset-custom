@@ -116,14 +116,23 @@ final class ScrobbleQueue {
             return
         }
 
+        let data: Data
         do {
-            let data = try Data(contentsOf: self.fileURL)
+            data = try Data(contentsOf: self.fileURL)
+        } catch {
+            self.logger.error("Failed to load scrobble queue: \(error.localizedDescription)")
+            self.items = []
+            return
+        }
+
+        do {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .secondsSince1970
             self.items = try decoder.decode([ScrobbleTrack].self, from: data)
             self.logger.info("Loaded \(self.items.count) pending scrobbles from disk")
         } catch {
-            self.logger.error("Failed to load scrobble queue: \(error.localizedDescription)")
+            // Move the file aside so the next save does not overwrite pending scrobbles with an empty queue.
+            PersistenceQuarantine.quarantineCorruptFile(at: self.fileURL, reason: error)
             self.items = []
         }
     }
@@ -131,7 +140,6 @@ final class ScrobbleQueue {
     // MARK: - Default Directory
 
     private static func defaultDirectory() -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return appSupport.appendingPathComponent("Kaset")
+        URL.applicationSupportDirectory.appendingPathComponent("Kaset")
     }
 }

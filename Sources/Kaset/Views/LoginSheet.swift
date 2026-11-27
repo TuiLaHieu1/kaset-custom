@@ -4,6 +4,9 @@ import SwiftUI
 
 /// Login sheet presented when authentication is required.
 struct LoginSheet: View {
+    /// Delay that lets cookies settle before checking login state (300 ms).
+    private static let cookieSettleDelay: Duration = .milliseconds(300)
+
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
     @Environment(WebKitManager.self) private var webKitManager
@@ -456,7 +459,7 @@ struct LoginSheet: View {
         defer { self.isCheckingLogin = false }
 
         // Small delay to allow cookies to settle.
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await Task.sleep(for: Self.cookieSettleDelay)
         guard !Task.isCancelled, self.isActive else { return }
 
         guard await self.webKitManager.getSAPISID() != nil,

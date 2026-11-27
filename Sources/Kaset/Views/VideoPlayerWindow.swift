@@ -62,6 +62,9 @@ struct VideoWebViewContainer: NSViewRepresentable {
 
 /// Custom NSView that observes frame changes and re-injects CSS.
 final class VideoContainerView: NSView {
+    /// Debounce between frame changes and the JS refresh (16_666_666 ns, ~60 fps).
+    private static let refreshFrameInterval: Duration = .nanoseconds(16_666_666)
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         self.postsFrameChangedNotifications = true
@@ -84,7 +87,7 @@ final class VideoContainerView: NSView {
         // Debounce slightly to prevent JS overload during continuous resize
         self.refreshTask?.cancel()
         self.refreshTask = Task { @MainActor in
-            try? await Task.sleep(for: .nanoseconds(16_666_666)) // ~60fps
+            try? await Task.sleep(for: Self.refreshFrameInterval)
             if !Task.isCancelled, SingletonPlayerWebView.shared.displayMode == .video {
                 SingletonPlayerWebView.shared.refreshVideoModeCSS()
             }

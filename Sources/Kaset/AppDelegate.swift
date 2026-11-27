@@ -26,6 +26,12 @@ enum AppActivationWindowPolicy {
 /// Keeps the app running when windows are closed so audio playback continues.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// URLCache in-memory capacity (25 MB).
+    private static let urlCacheMemoryBytes = 25 * 1024 * 1024
+
+    /// URLCache on-disk capacity (100 MB).
+    private static let urlCacheDiskBytes = 100 * 1024 * 1024
+
     /// Reference to the PlayerService for dock menu actions.
     /// Set by KasetApp after initialization.
     weak var playerService: PlayerService?
@@ -54,10 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         DiagnosticsLogger.app.info("AppDelegate: applicationDidFinishLaunching")
+        ScrollActivityMonitor.start()
         // Cap URLCache to 25 MB RAM / 100 MB disk to prevent unbounded memory growth from image/API caching
         URLCache.shared = URLCache(
-            memoryCapacity: 25 * 1024 * 1024,
-            diskCapacity: 100 * 1024 * 1024,
+            memoryCapacity: Self.urlCacheMemoryBytes,
+            diskCapacity: Self.urlCacheDiskBytes,
             directory: nil
         )
 
@@ -122,13 +129,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         self.isTerminating = true
-        guard let scrobblingCoordinator else { return .terminateNow }
         guard !self.isPreparingTermination else { return .terminateLater }
 
         self.isPreparingTermination = true
+        let scrobblingCoordinator = self.scrobblingCoordinator
         Task { @MainActor in
-            await scrobblingCoordinator.prepareForTermination()
-            self.playerService?.saveQueueForPersistence()
+            if let scrobblingCoordinator {
+                await scrobblingCoordinator.prepareForTermination()
+                self.playerService?.saveQueueForPersistence()
+            }
+            await SidebarPinnedItemsManager.shared.flush()
             application.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

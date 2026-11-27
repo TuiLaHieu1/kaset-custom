@@ -72,6 +72,15 @@ struct YouTubeExploreView: View {
             // floating glass sidebar.
             .detailScrollContentInset()
         }
+        .task(id: self.firstThumbnailBatchKey) {
+            let urls = self.viewModel.videos.prefix(12).compactMap(\.thumbnailURL)
+            guard !urls.isEmpty else { return }
+            await ImageCache.shared.prefetch(urls: Array(urls), targetSize: CGSize(width: 320, height: 180))
+        }
+    }
+
+    private var firstThumbnailBatchKey: String {
+        self.viewModel.videos.prefix(12).map(\.videoId).joined(separator: ",")
     }
 }
 

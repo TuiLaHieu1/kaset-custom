@@ -23,10 +23,13 @@ final class SidebarPinnedItemsManager {
 
     private let skipPersistence: Bool
     private var saveTask: Task<Void, Never>?
+    /// Most recent queued disk write; each new write awaits it first.
+    private var writeTask: Task<Void, Never>?
+    /// True while a change has been made that is not yet queued for writing.
+    private var hasPendingSave = false
 
     private var fileURL: URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let kasetDir = appSupport.appendingPathComponent("Kaset", isDirectory: true)
+        let kasetDir = URL.applicationSupportDirectory.appendingPathComponent("Kaset", isDirectory: true)
         return kasetDir.appendingPathComponent("sidebar-pins.json")
     }
 
@@ -55,7 +58,15 @@ final class SidebarPinnedItemsManager {
             }
 
             let data = try Data(contentsOf: self.fileURL)
-            let decoded = try JSONDecoder().decode([SidebarPinnedItem].self, from: data)
+            let decoded: [SidebarPinnedItem]
+            do {
+                decoded = try JSONDecoder().decode([SidebarPinnedItem].self, from: data)
+            } catch {
+                // Move the file aside so the next save does not overwrite it with an empty list.
+                PersistenceQuarantine.quarantineCorruptFile(at: self.fileURL, reason: error)
+                self.items = []
+                return
+            }
             self.items = decoded
             DiagnosticsLogger.ui.info("Loaded \(decoded.count) sidebar pinned items")
         } catch {
@@ -234,13 +245,35 @@ final class SidebarPinnedItemsManager {
         guard !self.skipPersistence else { return }
 
         self.saveTask?.cancel()
+        self.hasPendingSave = true
+
+        self.saveTask = Task { [weak self] in
+            try? await Task.sleep(for: TimingConstants.persistenceSaveDebounce)
+            guard !Task.isCancelled else { return }
+            self?.enqueueWrite()
+        }
+    }
+
+    /// Writes any debounced change immediately and waits for all queued writes to finish.
+    /// Call before the app terminates so a recent pin or unpin is not lost.
+    func flush() async {
+        self.saveTask?.cancel()
+        self.saveTask = nil
+        self.enqueueWrite()
+        await self.writeTask?.value
+    }
+
+    /// Queues a write of the current items behind any earlier write, so writes finish in order.
+    private func enqueueWrite() {
+        guard self.hasPendingSave else { return }
+        self.hasPendingSave = false
 
         let itemsSnapshot = self.items
         let targetURL = self.fileURL
+        let previousWrite = self.writeTask
 
-        self.saveTask = Task.detached(priority: .utility) {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled else { return }
+        self.writeTask = Task.detached(priority: .utility) {
+            await previousWrite?.value
 
             do {
                 let directory = targetURL.deletingLastPathComponent()

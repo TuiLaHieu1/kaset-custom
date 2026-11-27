@@ -485,6 +485,21 @@ struct YouTubeWatchView: View {
                         }
                         .buttonStyle(.interactiveRow)
                     }
+                    if let continuation = self.viewModel.data.relatedContinuation {
+                        if self.viewModel.didFailLoadingRelated {
+                            Button("Retry") {
+                                Task { await self.viewModel.loadMoreRelated() }
+                            }
+                            .frame(maxWidth: .infinity)
+                        } else {
+                            ProgressView()
+                                .controlSize(.small)
+                                .frame(maxWidth: .infinity)
+                                .task(id: continuation) {
+                                    await self.viewModel.loadMoreRelated()
+                                }
+                        }
+                    }
                 }
             }
         }

@@ -29,12 +29,12 @@ struct LoadingError {
             self.isRetryable = ytError.isRetryable
             self.underlyingError = ytError
         } else if (error as NSError).domain == NSURLErrorDomain {
-            self.title = "Connection Error"
-            self.message = "Unable to connect. Please check your internet connection."
+            self.title = String(localized: "Connection Error")
+            self.message = String(localized: "Unable to connect. Please check your internet connection.")
             self.isRetryable = true
             self.underlyingError = error
         } else {
-            self.title = "Error"
+            self.title = String(localized: "Error")
             self.message = error.localizedDescription
             self.isRetryable = true
             self.underlyingError = error
@@ -43,7 +43,7 @@ struct LoadingError {
 
     /// Creates a LoadingError with a simple message.
     init(message: String, isRetryable: Bool = true) {
-        self.title = "Error"
+        self.title = String(localized: "Error")
         self.message = message
         self.isRetryable = isRetryable
         self.underlyingError = nil

@@ -64,10 +64,9 @@ struct YouTubeHomeView: View {
     /// edge-to-edge so rails slide under the floating glass sidebar; each rail
     /// and the grid restore their own resting inset.
     ///
-    /// The grid publishes first (fast cached feed) and the rails arrive a moment
-    /// later (slow topic/history browses). Animating on the rails' identities
-    /// makes them fade in and the grid ease down, so the late arrival reads as
-    /// intentional motion instead of an abrupt snap.
+    /// The grid publishes first and the rails arrive after their slower browse
+    /// requests. Keep their insertion static so appending rails cannot animate
+    /// the whole scroll layout while the user is moving through the grid.
     private var feedContent: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
@@ -99,10 +98,6 @@ struct YouTubeHomeView: View {
                 }
             }
             .padding(.vertical, 20)
-            // Key on the rail identities (the array isn't Equatable). When the
-            // late rails land, this animates their insertion and the grid's
-            // downward shift in one smooth move.
-            .animation(AppAnimation.smooth, value: self.viewModel.sections.map(\.id))
         }
         .pullToRefresh {
             await self.viewModel.refresh()

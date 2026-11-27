@@ -48,7 +48,10 @@ final class YouTubeWatchWebView {
     /// Tracks which full-page watch document may publish playback bridge events.
     private(set) var documentGeneration = WebPlaybackDocumentGeneration()
     var documentNavigations = WebPlaybackNavigationMap<WKNavigation, WebPlaybackTrackedNavigation>()
-    private var cancelledDocumentNavigations = WebPlaybackNavigationMap<WKNavigation, WebPlaybackCancelledNavigation>()
+    var cancelledDocumentNavigations = WebPlaybackNavigationMap<WKNavigation, WebPlaybackCancelledNavigation>()
+    /// The current page is a validated document whose loading the timeout
+    /// stopped; the next load must not navigate it in place.
+    var hasTimeoutStoppedDocument = false
     var continuationGenerationsAwaitingStart: Set<UInt64> = []
     var pendingSeeksByGeneration: [UInt64: Double] = [:]
     var pendingSeekVideoIdsByGeneration: [UInt64: String] = [:]
@@ -83,7 +86,7 @@ final class YouTubeWatchWebView {
         let configuration = webKitManager.createWebViewConfiguration(
             websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
         )
-        configuration.userContentController.add(self.coordinator!, name: "youtubePlayer")
+        configuration.userContentController.add(self.coordinator!, name: WebMessageHandler.youtubePlayer)
         self.installUserScripts(
             on: configuration.userContentController,
             targetVolume: playerService.volume,
@@ -159,7 +162,7 @@ final class YouTubeWatchWebView {
     }
 
     @discardableResult
-    func cancelPendingLoad() -> Bool {
+    func cancelPendingLoad(stopsValidatedDocument: Bool) -> WebPlaybackPendingLoadCancellation {
         self.loadGeneration += 1
         var didCancelDocumentNavigation = false
         var cancelledResumeAt = self.pendingSeek
@@ -199,7 +202,10 @@ final class YouTubeWatchWebView {
             didCancelDocumentNavigation = true
         }
         let committedLoadingGenerations = self.documentNavigations.values.compactMap { navigation in
-            navigation.didCommit && navigation.generation == self.documentGeneration.currentGeneration
+            WebPlaybackDocumentGeneration.cancelsCommittedNavigation(
+                navigation,
+                currentGeneration: self.documentGeneration.currentGeneration
+            )
                 ? navigation.generation
                 : nil
         }
@@ -232,8 +238,22 @@ final class YouTubeWatchWebView {
             )
             self.refreshDocumentUserScripts(on: webView)
         }
-        self.webView?.stopLoading()
-        return didCancelDocumentNavigation
+        let outcome = WebPlaybackDocumentGeneration.pendingLoadCancellationOutcome(
+            didCancelDocumentNavigation: didCancelDocumentNavigation,
+            navigations: self.documentNavigations.values,
+            currentGeneration: self.documentGeneration.currentGeneration,
+            stopsValidatedDocument: stopsValidatedDocument
+        )
+        if outcome == .stoppedValidatedDocument {
+            self.detachDocumentNavigationsForValidatedStop()
+        }
+        let current = self.documentGeneration.currentGeneration
+        if outcome != .nothingToCancel || !self.documentNavigations.values.contains(where: {
+            $0.didCommit && $0.didActivatePlaybackOrigin && $0.generation == current
+        }) {
+            self.webView?.stopLoading()
+        }
+        return outcome
     }
 
     private func load(videoId: String) {
@@ -323,7 +343,7 @@ final class YouTubeWatchWebView {
             webView.load(URLRequest(url: blankURL))
         }
         webView.configuration.userContentController.removeScriptMessageHandler(
-            forName: "youtubePlayer"
+            forName: WebMessageHandler.youtubePlayer
         )
         webView.navigationDelegate = nil
         webView.removeFromSuperview()
@@ -339,6 +359,7 @@ extension YouTubeWatchWebView {
     // MARK: - User Scripts
 
     private func beginBlankDocumentNavigation() -> URL? {
+        self.hasTimeoutStoppedDocument = false
         self.documentNavigations.removeAll()
         self.cancelledDocumentNavigations.removeAll()
         self.continuationGenerationsAwaitingStart.removeAll()
@@ -356,7 +377,7 @@ extension YouTubeWatchWebView {
         guard let currentVideoId = self.currentVideoId else { return }
         _ = self.documentGeneration.recordSuccessfulPlaybackResponse(
             url: response.url,
-            host: "www.youtube.com",
+            host: YouTubeClient.host,
             videoID: currentVideoId
         )
     }
@@ -401,9 +422,12 @@ extension YouTubeWatchWebView {
             self.logger.debug("YouTube load superseded before navigation; skipping stale \(url.absoluteString)")
             return
         }
-        if WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
-            webView.url,
-            host: "www.youtube.com"
+        let replacesStoppedDocument = self.hasTimeoutStoppedDocument
+        self.hasTimeoutStoppedDocument = false
+        if WebPlaybackDocumentGeneration.usesInPageLocationReplacement(
+            currentURL: webView.url,
+            host: YouTubeClient.host,
+            hasTimeoutStoppedDocument: replacesStoppedDocument
         ) {
             webView.evaluateJavaScript(
                 WebPlaybackDocumentGeneration.locationReplacementScript(for: url)
@@ -493,7 +517,7 @@ extension YouTubeWatchWebView {
                   == self.documentGeneration.inFlightGeneration
                   && WebPlaybackDocumentGeneration.isAllowedPlaybackNavigationURL(
                       webView.url,
-                      playbackHost: "www.youtube.com"
+                      playbackHost: YouTubeClient.host
                   ) ? self.documentGeneration.inFlightGeneration : nil),
               generation == self.documentGeneration.inFlightGeneration
         else { return }
@@ -560,7 +584,7 @@ extension YouTubeWatchWebView {
         if let currentVideoId = self.currentVideoId,
            WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                webView.url,
-               host: "www.youtube.com",
+               host: YouTubeClient.host,
                videoID: currentVideoId
            )
         {
@@ -592,15 +616,6 @@ extension YouTubeWatchWebView {
         }
     }
 
-    func consumeCancelledDocumentNavigation(
-        _ navigation: WKNavigation?
-    ) -> WebPlaybackCancelledNavigation? {
-        guard let navigation else { return nil }
-        return self.cancelledDocumentNavigations.removeValue(
-            forKey: navigation
-        )
-    }
-
     func finishDocumentNavigation(_ navigation: WKNavigation?, webView: WKWebView) -> Bool {
         guard webView === self.webView else { return false }
         if WebPlaybackDocumentGeneration.isInternalBlankNavigation(webView.url) {
@@ -625,7 +640,7 @@ extension YouTubeWatchWebView {
         if !trackedNavigation.didActivatePlaybackOrigin {
             return WebPlaybackDocumentGeneration.isAllowedPlaybackNavigationURL(
                 webView.url,
-                playbackHost: "www.youtube.com"
+                playbackHost: YouTubeClient.host
             ) && trackedNavigation.generation == self.documentGeneration.inFlightGeneration
         }
         guard self.documentGeneration.canFinishNavigation(
@@ -812,6 +827,7 @@ extension YouTubeWatchWebView {
 
     func beginContentProcessRecovery(webView: WKWebView) -> Bool {
         guard webView === self.webView else { return false }
+        self.hasTimeoutStoppedDocument = false
         self.documentNavigations.removeAll()
         self.cancelledDocumentNavigations.removeAll()
         self.documentGeneration.invalidate()
@@ -865,7 +881,9 @@ extension YouTubeWatchWebView {
 
         let observer = WKUserScript(
             source: Self.observerScript,
-            injectionTime: .atDocumentEnd,
+            // Live watch documents keep parsing for a long time; the script
+            // defers DOM work itself until `DOMContentLoaded`.
+            injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
         contentController.addUserScript(observer)

@@ -466,7 +466,7 @@ final class FavoritesManager { // swiftlint:disable:this type_body_length
         let itemsSnapshot = self.items
         let targetURL = self.fileURL(for: activeScopeID)
         self.saveTask = Task(priority: .utility) {
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: TimingConstants.persistenceSaveDebounce)
             guard !Task.isCancelled else { return }
             if Self.write(itemsSnapshot, to: targetURL) {
                 self.pendingItemsByScope.removeValue(forKey: activeScopeID)

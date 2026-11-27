@@ -62,7 +62,7 @@ final class VideoWindowController {
 
         window.contentView = hostingView
         window.isReleasedWhenClosed = false
-        window.title = "Video"
+        window.title = String(localized: "Video")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true

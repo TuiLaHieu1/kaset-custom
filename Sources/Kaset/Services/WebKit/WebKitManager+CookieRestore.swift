@@ -63,7 +63,7 @@ extension WebKitManager {
         guard self.canContinueAuthCookieOperation(expectedGeneration: expectedGeneration) else { return .failed }
 
         // Wait a moment for WebKit to fully initialize
-        try? await Task.sleep(for: .milliseconds(100))
+        try? await Task.sleep(for: TimingConstants.readinessPollInterval)
         guard self.canContinueAuthCookieOperation(expectedGeneration: expectedGeneration) else { return .failed }
 
         switch await self.cookieArchiveQueue.restoreDecision() {

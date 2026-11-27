@@ -184,7 +184,7 @@ class QueueTableCellView: NSView {
         self.explicitBadge.layer?.cornerRadius = 2.5
         self.explicitBadge.layer?.masksToBounds = true
         self.explicitBadge.translatesAutoresizingMaskIntoConstraints = false
-        self.explicitBadge.setAccessibilityLabel("Explicit")
+        self.explicitBadge.setAccessibilityLabel(String(localized: "Explicit"))
         self.explicitBadge.alphaValue = 0
     }
 

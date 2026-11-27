@@ -61,7 +61,7 @@ struct YouTubePlayerLoadingTimeoutTests {
     @Test("A timed-out active navigation is cancelled before it is deferred")
     func timedOutActiveNavigationIsCancelled() async throws {
         let controller = MockYouTubeWatchPlaybackController()
-        controller.cancelPendingLoadResult = true
+        controller.cancelPendingLoadResult = .cancelled
         let service = YouTubePlayerService(
             playbackController: controller,
             playbackLoadingTimeout: .milliseconds(10)
@@ -282,6 +282,49 @@ struct YouTubePlayerLoadingTimeoutTests {
             condition: { !service.isPlaybackLoading }
         )
         #expect(!service.isPlaybackLoading)
+    }
+
+    @Test("A stopped validated live document finishes loading on its ready update")
+    func stoppedValidatedDocumentFinishesOnReadyLiveUpdate() async throws {
+        let controller = MockYouTubeWatchPlaybackController()
+        controller.cancelPendingLoadResult = .stoppedValidatedDocument
+        let service = YouTubePlayerService(
+            playbackController: controller,
+            playbackLoadingTimeout: .milliseconds(10),
+            playbackLoadingFollowUpTimeout: .seconds(5)
+        )
+        service.play(video: MockYouTubeClient.makeVideo(videoId: "live"))
+        try await self.waitUntil { controller.cancelPendingLoadCount == 1 }
+        #expect(controller.cancelPendingLoadStopsValidatedDocument == [true])
+        #expect(service.isPlaybackLoading)
+        #expect(service.pendingPausedIdentityReloadVideoId == nil)
+        service.updatePlaybackState(.init(
+            isPlaying: true,
+            progress: 0,
+            duration: 0,
+            hasReadyMedia: true,
+            videoId: "live",
+            boundVideoId: "live",
+            isLive: true
+        ))
+        #expect(!service.isPlaybackLoading)
+        #expect(service.pendingPausedIdentityReloadVideoId == nil)
+    }
+
+    @Test("The follow-up after a stopped validated document falls back to a deferred reload")
+    func stoppedValidatedDocumentFollowUpDefersReload() async throws {
+        let controller = MockYouTubeWatchPlaybackController()
+        controller.cancelPendingLoadResult = .stoppedValidatedDocument
+        let service = YouTubePlayerService(
+            playbackController: controller,
+            playbackLoadingTimeout: .milliseconds(10),
+            playbackLoadingFollowUpTimeout: .milliseconds(20)
+        )
+        service.play(video: MockYouTubeClient.makeVideo(videoId: "live"))
+        try await self.waitUntil { !service.isPlaybackLoading }
+        #expect(!service.isPlaybackLoading)
+        #expect(controller.cancelPendingLoadCount == 1)
+        #expect(service.pendingPausedIdentityReloadVideoId == "live")
     }
 
     private func waitUntil(

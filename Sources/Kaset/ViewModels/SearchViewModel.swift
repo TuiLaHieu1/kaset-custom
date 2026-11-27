@@ -6,6 +6,12 @@ import os
 @MainActor
 @Observable
 final class SearchViewModel {
+    /// Debounce before fetching search suggestions (150 ms).
+    private static let suggestionsDebounce: Duration = .milliseconds(150)
+
+    /// Debounce before running a search (300 ms).
+    private static let searchDebounce: Duration = .milliseconds(300)
+
     /// Current loading state.
     private(set) var loadingState: LoadingState = .idle
 
@@ -212,7 +218,7 @@ final class SearchViewModel {
 
         self.suggestionsTask = Task {
             // Faster debounce for suggestions (150ms vs 300ms for search)
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: Self.suggestionsDebounce)
 
             guard !Task.isCancelled else { return }
 
@@ -270,7 +276,7 @@ final class SearchViewModel {
 
         self.searchTask = Task {
             // Debounce: wait a bit before searching
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: Self.searchDebounce)
 
             guard !Task.isCancelled else { return }
 

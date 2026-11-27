@@ -72,7 +72,8 @@ struct VideoThumbnailView: View {
     var body: some View {
         CachedAsyncImage(
             url: self.video.thumbnailURL,
-            targetSize: self.targetSize
+            targetSize: self.targetSize,
+            animatesAppearance: false
         ) { image in
             image
                 .resizable()

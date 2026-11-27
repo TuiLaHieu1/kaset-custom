@@ -15,7 +15,7 @@ extension YouTubeWatchWebView {
             const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
             if (isEditing(path[0] || event.target) || isEditing(document.activeElement)) { return; }
             const bridge = window.webkit && window.webkit.messageHandlers &&
-                window.webkit.messageHandlers.youtubePlayer;
+                window.webkit.messageHandlers.\(WebMessageHandler.youtubePlayer);
             if (!bridge) { return; }
             event.preventDefault();
             event.stopImmediatePropagation();

@@ -156,7 +156,7 @@ extension SingletonPlayerWebView {
                         ms.setActionHandler('seekforward', null);
                         ms.setActionHandler('seekbackward', null);
                         ms.setActionHandler('nexttrack', function() {
-                            window.webkit.messageHandlers.singletonPlayer
+                            window.webkit.messageHandlers.\(WebMessageHandler.singletonPlayer)
                                 .postMessage({
                                     type: 'REMOTE_NEXT',
                                     documentGeneration: window.__kasetDocumentGeneration,
@@ -166,7 +166,7 @@ extension SingletonPlayerWebView {
                                 });
                         });
                         ms.setActionHandler('previoustrack', function() {
-                            window.webkit.messageHandlers.singletonPlayer
+                            window.webkit.messageHandlers.\(WebMessageHandler.singletonPlayer)
                                 .postMessage({
                                     type: 'REMOTE_PREVIOUS',
                                     documentGeneration: window.__kasetDocumentGeneration,

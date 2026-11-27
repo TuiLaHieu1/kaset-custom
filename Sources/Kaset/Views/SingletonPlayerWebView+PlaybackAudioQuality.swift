@@ -492,7 +492,7 @@ extension SingletonPlayerWebView {
                 try {
                     var handler = window.webkit
                         && window.webkit.messageHandlers
-                        && window.webkit.messageHandlers.singletonPlayer;
+                        && window.webkit.messageHandlers.\(WebMessageHandler.singletonPlayer);
 
                     if (!handler || typeof handler.postMessage !== 'function') return;
 

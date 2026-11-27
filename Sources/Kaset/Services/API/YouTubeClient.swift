@@ -42,10 +42,13 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
     var askAccountBindingProvider: (() -> YouTubeAskAccountBinding?)?
 
     /// YouTube API base URL.
-    private static let baseURL = "https://www.youtube.com/youtubei/v1"
+    private static let baseURL = "https://\(host)/youtubei/v1"
+
+    /// Regular YouTube host name (single source of truth for host comparisons).
+    nonisolated static let host = "www.youtube.com"
 
     /// Request origin — also the SAPISIDHASH input origin.
-    static let origin = "https://www.youtube.com"
+    static let origin = "https://\(host)"
 
     /// Client version for WEB (live value observed June 2026; InnerTube
     /// accepts moderately stale versions).
@@ -312,6 +315,11 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
 
         let data = try await self.request("next", body: ["videoId": videoId])
         return WatchNextParser.parse(data)
+    }
+
+    func getWatchRelatedContinuation(continuation: String) async throws -> YouTubeFeed {
+        let data = try await self.request("next", body: ["continuation": continuation])
+        return WatchNextParser.parseRelatedContinuation(data)
     }
 
     func getWatchPage(videoId: String) async throws -> YouTubeWatchPage {
@@ -725,7 +733,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
                 "osName": "Macintosh",
                 "osVersion": "10_15_7",
                 "platform": "DESKTOP",
-                "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+                "userAgent": APISessionConfiguration.userAgent,
                 "utcOffsetMinutes": InnerTubeSupport.utcOffsetMinutes(for: .current),
             ],
             "user": userDict,

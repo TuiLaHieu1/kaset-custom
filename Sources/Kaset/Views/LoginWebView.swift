@@ -8,6 +8,9 @@ struct LoginWebView: NSViewRepresentable {
     /// Callback when navigation completes to YouTube Music.
     var onNavigationToYouTubeMusic: (() -> Void)?
 
+    /// Google sign-in URL that continues to the YouTube Music origin after login.
+    private static let loginURLString = "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F"
+
     func makeCoordinator() -> Coordinator {
         Coordinator(onNavigationToYouTubeMusic: self.onNavigationToYouTubeMusic)
     }
@@ -22,7 +25,7 @@ struct LoginWebView: NSViewRepresentable {
         #endif
 
         // Load YouTube Music login page
-        if let url = URL(string: "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F") {
+        if let url = URL(string: Self.loginURLString) {
             webView.load(URLRequest(url: url))
         }
 
@@ -45,7 +48,7 @@ struct LoginWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
             // Check if we've navigated to YouTube Music
             if let url = webView.url,
-               url.host?.contains("music.youtube.com") == true
+               url.host?.contains(WebKitManager.musicHost) == true
             {
                 self.onNavigationToYouTubeMusic?()
             }

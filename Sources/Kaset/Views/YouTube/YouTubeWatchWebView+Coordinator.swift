@@ -278,7 +278,7 @@ extension YouTubeWatchWebView {
 
             guard WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                 webView.url,
-                host: "www.youtube.com"
+                host: YouTubeClient.host
             ) else { return }
             DiagnosticsLogger.player.info(
                 "YouTube watch WebView finished loading: \(webView.url?.absoluteString ?? "nil")"
@@ -381,7 +381,7 @@ extension YouTubeWatchWebView {
                 navigationAction.request,
                 currentURL: webView.url,
                 generation: inFlightGeneration,
-                playbackHost: "www.youtube.com",
+                playbackHost: YouTubeClient.host,
                 committedIntermediaryGeneration: self.documentGeneration.committedIntermediaryGeneration
             ) else {
                 decisionHandler(.cancel)
@@ -394,7 +394,7 @@ extension YouTubeWatchWebView {
                     navigationAction.request,
                     currentURL: webView.url,
                     generation: inFlightGeneration,
-                    playbackHost: "www.youtube.com",
+                    playbackHost: YouTubeClient.host,
                     committedIntermediaryGeneration: self.documentGeneration
                         .committedIntermediaryGeneration
                 ) {

@@ -19,6 +19,11 @@ struct WindowDragHandle: NSViewRepresentable {
 // MARK: - WindowDragNSView
 
 private final class WindowDragNSView: NSView {
+    /// macOS global preference that selects the title-bar double-click action.
+    private static let doubleClickActionKey = "AppleActionOnDoubleClick"
+    /// Preference value meaning "minimize the window".
+    private static let minimizeAction = "Minimize"
+
     override var mouseDownCanMoveWindow: Bool {
         false
     }
@@ -30,8 +35,8 @@ private final class WindowDragNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2 {
-            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
-            case "Minimize":
+            switch UserDefaults.standard.string(forKey: Self.doubleClickActionKey) {
+            case Self.minimizeAction:
                 self.window?.miniaturize(nil)
             case "None":
                 break

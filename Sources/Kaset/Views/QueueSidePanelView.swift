@@ -193,7 +193,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             column.width = 350 // Matches container width minus scroll bar space
             tableView.addTableColumn(column)
 
-            let dragType = NSPasteboard.PasteboardType("com.kaset.queueitem")
+            let dragType = QueueSidePanelPasteboard.itemType
             tableView.registerForDraggedTypes([dragType, .string])
             tableView.verticalMotionCanBeginDrag = true
             tableView.draggingDestinationFeedbackStyle = .gap // Show gap where item will be dropped
@@ -235,7 +235,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
         var pendingEntries: [QueueEntry]?
         var pendingCurrentIndex: Int?
         var pendingIsPlaying: Bool?
-        private let dragType = NSPasteboard.PasteboardType("com.kaset.queueitem")
+        private let dragType = QueueSidePanelPasteboard.itemType
 
         init(entries: [QueueEntry], currentIndex: Int, isPlaying: Bool, favoritesManager: FavoritesManager,
              likeStatusManager: SongLikeStatusManager,
@@ -431,7 +431,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
                 menu.addItem(NSMenuItem.separator())
             }
 
-            let startRadioItem = NSMenuItem(title: "Start Radio", action: #selector(Coordinator.contextMenuStartRadio(_:)), keyEquivalent: "")
+            let startRadioItem = NSMenuItem(title: String(localized: "Start Radio"), action: #selector(Coordinator.contextMenuStartRadio(_:)), keyEquivalent: "")
             startRadioItem.target = self
             startRadioItem.representedObject = song
             startRadioItem.image = NSImage(systemSymbolName: "dot.radiowaves.left.and.right", accessibilityDescription: nil)
@@ -440,7 +440,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             menu.addItem(NSMenuItem.separator())
 
             if song.shareURL != nil {
-                let shareItem = NSMenuItem(title: "Share", action: #selector(Coordinator.contextMenuShare(_:)), keyEquivalent: "")
+                let shareItem = NSMenuItem(title: String(localized: "Share"), action: #selector(Coordinator.contextMenuShare(_:)), keyEquivalent: "")
                 shareItem.target = self
                 shareItem.representedObject = song
                 shareItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
@@ -449,7 +449,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             }
 
             if entry.id != self.currentEntryID {
-                let removeItem = NSMenuItem(title: "Remove from Queue", action: #selector(Coordinator.contextMenuRemove(_:)), keyEquivalent: "")
+                let removeItem = NSMenuItem(title: String(localized: "Remove from Queue"), action: #selector(Coordinator.contextMenuRemove(_:)), keyEquivalent: "")
                 removeItem.target = self
                 removeItem.representedObject = entry.id.uuidString
                 removeItem.image = NSImage(systemSymbolName: "minus.circle", accessibilityDescription: nil)
@@ -783,4 +783,11 @@ private struct QueueSidePanelHeader: View {
         .environment(playerService)
         .environment(FavoritesManager.shared)
         .frame(height: 600)
+}
+
+// MARK: - QueueSidePanelPasteboard
+
+/// Pasteboard type used when dragging queue rows inside the side panel.
+private enum QueueSidePanelPasteboard {
+    static let itemType = NSPasteboard.PasteboardType("com.kaset.queueitem")
 }

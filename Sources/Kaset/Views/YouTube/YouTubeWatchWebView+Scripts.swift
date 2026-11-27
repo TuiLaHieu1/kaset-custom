@@ -32,7 +32,7 @@ extension YouTubeWatchWebView {
         (function() {
             'use strict';
 
-            const bridge = window.webkit.messageHandlers.youtubePlayer;
+            const bridge = window.webkit.messageHandlers.\(WebMessageHandler.youtubePlayer);
             const UPDATE_THROTTLE_MS = 1000;
             const MAX_ATTACH_RETRIES = 20;
             var mediaGeneration = 0;

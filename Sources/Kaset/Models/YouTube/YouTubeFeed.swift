@@ -165,7 +165,8 @@ struct WatchNextData {
     /// Relative publish date, e.g. "1 year ago".
     let publishedText: String?
     let channel: YouTubeChannel?
-    let related: [YouTubeVideo]
+    var related: [YouTubeVideo]
+    var relatedContinuation: String?
     /// Navigation chapters for the current video, when YouTube exposes them.
     let chapters: [YouTubeChapter]
     /// Full watch-page description text, from the structured panel or secondary-info fallback.
@@ -182,6 +183,7 @@ struct WatchNextData {
         publishedText: String?,
         channel: YouTubeChannel?,
         related: [YouTubeVideo],
+        relatedContinuation: String? = nil,
         chapters: [YouTubeChapter] = [],
         descriptionText: String? = nil,
         isSubscribed: Bool? = nil,
@@ -192,6 +194,7 @@ struct WatchNextData {
         self.publishedText = publishedText
         self.channel = channel
         self.related = related
+        self.relatedContinuation = relatedContinuation
         self.chapters = chapters
         self.descriptionText = descriptionText
         self.isSubscribed = isSubscribed

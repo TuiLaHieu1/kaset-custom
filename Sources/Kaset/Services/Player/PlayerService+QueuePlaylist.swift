@@ -65,7 +65,7 @@ extension PlayerService {
             SongActionsHelper.invalidateLibraryResponseCaches()
             LibraryMutationBroadcaster.shared.playlistCreated(playlist)
 
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: TimingConstants.metadataRefreshDelay)
             guard !Task.isCancelled, self.acceptsAccountMutationOwner(owner) else {
                 LibraryMutationBroadcaster.shared.discardCreatedPlaylist(playlist)
                 throw CancellationError()

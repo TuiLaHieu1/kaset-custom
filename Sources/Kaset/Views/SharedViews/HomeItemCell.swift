@@ -595,11 +595,15 @@ final class HomeItemCell: NSView {
         }
     }
 
-    /// Rendered text bitmaps shared across cells, so a shelf that SwiftUI
-    /// rebuilds reuses its cards' text instead of typesetting it again.
+    /// Cost limit of the text bitmap cache (24 MB).
+    private static let textImageCacheCostLimitBytes = 24 * 1024 * 1024
+
+    // Rendered text bitmaps shared across cells, so a shelf that SwiftUI
+    // rebuilds reuses its cards' text instead of typesetting it again.
+
     private static let textImages: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
-        cache.totalCostLimit = 24 * 1024 * 1024
+        cache.totalCostLimit = HomeItemCell.textImageCacheCostLimitBytes
         return cache
     }()
 

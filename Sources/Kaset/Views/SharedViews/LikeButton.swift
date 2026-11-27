@@ -89,6 +89,9 @@ struct HoverObservingRow<Content: View>: View {
 
     var body: some View {
         self.content(self.isHovered)
-            .onHover { hovering in self.isHovered = hovering }
+            .onHover { hovering in
+                guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
+                self.isHovered = hovering
+            }
     }
 }

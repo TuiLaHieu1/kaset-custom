@@ -111,6 +111,10 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         )
     }
 
+    func getWatchRelatedContinuation(continuation _: String) async throws -> YouTubeFeed {
+        .empty
+    }
+
     func getWatchPage(videoId: String) async throws -> YouTubeWatchPage {
         try await YouTubeWatchPage(
             data: self.getWatchNext(videoId: videoId),

@@ -167,12 +167,14 @@ struct GeneralSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Link(destination: URL(string: "https://github.com/sozercan/kaset")!) {
-                    HStack {
-                        Text(String(localized: "GitHub"))
-                        Spacer()
-                        Image(systemName: "arrow.up.forward.square")
-                            .foregroundStyle(.secondary)
+                if let repositoryURL = URL(string: WhatsNewProvider.repositoryURLString) {
+                    Link(destination: repositoryURL) {
+                        HStack {
+                            Text(String(localized: "GitHub"))
+                            Spacer()
+                            Image(systemName: "arrow.up.forward.square")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             } header: {

@@ -273,6 +273,34 @@ struct YouTubeFeedParserTests {
 
 @Suite("WatchNextParser", .tags(.parser))
 struct WatchNextParserTests {
+    @Test("Related continuation reads next-endpoint items and preserves its next token")
+    func parsesRelatedContinuation() throws {
+        let firstPage = try loadYouTubeFixture("youtube_watch_next")
+        let firstRelated = try #require(WatchNextParser.parse(firstPage).related.first)
+        let response: [String: Any] = [
+            "onResponseReceivedEndpoints": [[
+                "appendContinuationItemsAction": [
+                    "continuationItems": [
+                        ["videoRenderer": [
+                            "videoId": firstRelated.videoId,
+                            "title": ["runs": [["text": firstRelated.title]]],
+                        ]],
+                        ["continuationItemRenderer": [
+                            "continuationEndpoint": [
+                                "continuationCommand": ["token": "mock-next-page"],
+                            ],
+                        ]],
+                    ],
+                ],
+            ]],
+        ]
+
+        let page = WatchNextParser.parseRelatedContinuation(response)
+
+        #expect(page.videos.map(\.videoId) == [firstRelated.videoId])
+        #expect(page.continuation == "mock-next-page")
+    }
+
     @Test("Parses primary metadata and related videos from a captured next response")
     func parsesWatchNext() throws {
         let data = try loadYouTubeFixture("youtube_watch_next")

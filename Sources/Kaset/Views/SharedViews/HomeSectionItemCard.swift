@@ -71,6 +71,7 @@ struct HomeSectionItemCard: View, Equatable {
             .buttonStyle(.interactiveCard(showShadow: false, hoverScale: 1))
         }
         .onHover { hovering in
+            guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
             withAnimation(AppAnimation.quick) {
                 self.isHovering = hovering
             }

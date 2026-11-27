@@ -194,12 +194,12 @@ struct Song: Identifiable, Codable, Hashable {
 
     /// YouTube's public video thumbnail as a fallback when the API doesn't provide one.
     var fallbackThumbnailURL: URL? {
-        URL(string: "https://i.ytimg.com/vi/\(self.videoId)/hqdefault.jpg")
+        YouTubeThumbnailURL.url(videoId: self.videoId, name: "hqdefault")
     }
 
     /// YouTube's public high-quality 16:9 thumbnail for wide video cards.
     var wideHighQualityThumbnailURL: URL? {
-        var components = URLComponents(string: "https://i.ytimg.com/vi/\(self.videoId)/hq720.jpg")
+        var components = URLComponents(string: YouTubeThumbnailURL.string(videoId: self.videoId, name: "hq720"))
         components?.queryItems = [URLQueryItem(name: "kaset", value: "wide-v2")]
         return components?.url
     }

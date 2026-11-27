@@ -752,7 +752,7 @@ extension SingletonPlayerWebView {
             }
             guard WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                 webView.url,
-                host: "music.youtube.com"
+                host: WebKitManager.musicHost
             ) else { return }
             SingletonPlayerWebView.shared.syncAutoplayIntent(on: webView)
             self.playerService.syncWebQueue()

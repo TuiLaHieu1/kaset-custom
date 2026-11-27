@@ -263,7 +263,7 @@ struct YouTubePlayerBar: View {
     }
 
     private func fallbackThumbnailURL(for videoId: String) -> URL? {
-        URL(string: "https://i.ytimg.com/vi/\(videoId)/mqdefault.jpg")
+        YouTubeThumbnailURL.url(videoId: videoId, name: "mqdefault")
     }
 
     private var currentTitleIdentity: String {

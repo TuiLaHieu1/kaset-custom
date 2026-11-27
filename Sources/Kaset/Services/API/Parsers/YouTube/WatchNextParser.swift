@@ -66,11 +66,24 @@ enum WatchNextParser {
             publishedText: publishedText,
             channel: channel,
             related: YouTubeFeedParser.deduplicate(related),
+            relatedContinuation: continuation,
             chapters: chapters,
             descriptionText: Self.descriptionText(of: data) ?? secondaryDescriptionText,
             isSubscribed: isSubscribed,
             commentsContinuation: Self.commentsContinuation(of: data)
         )
+    }
+
+    /// Related items returned by a watch-page `next` continuation.
+    static func parseRelatedContinuation(_ data: [String: Any]) -> YouTubeFeed {
+        var videos: [YouTubeVideo] = []
+        var continuation: String?
+        for key in ["onResponseReceivedEndpoints", "onResponseReceivedActions"] {
+            if let commands = data[key] as? [[String: Any]] {
+                YouTubeFeedParser.collect(in: commands, videos: &videos, continuation: &continuation)
+            }
+        }
+        return YouTubeFeed(videos: YouTubeFeedParser.deduplicate(videos), continuation: continuation)
     }
 
     /// Navigation chapters exposed by YouTube's watch-next response.

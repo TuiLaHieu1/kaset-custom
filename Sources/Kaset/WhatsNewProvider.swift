@@ -4,9 +4,16 @@ import Foundation
 
 /// Provides "What's New" entries from GitHub release notes, with a static fallback.
 enum WhatsNewProvider {
+    /// Timeout for GitHub release requests (10 s).
+    private static let releaseRequestTimeoutSeconds: TimeInterval = 10
+
     /// GitHub repo for fetching release notes.
     private static let owner = "sozercan"
     private static let repo = "kaset"
+    /// GitHub repository page URL.
+    static let repositoryURLString = "https://github.com/\(owner)/\(repo)"
+    /// GitHub releases page URL.
+    static let releasesURLString = "\(repositoryURLString)/releases"
 
     /// Static fallback entries used when the network is unavailable.
     static let fallbackCollection: [WhatsNew] = [
@@ -35,7 +42,7 @@ enum WhatsNewProvider {
                     subtitle: "Browse public music and videos without signing in"
                 ),
             ],
-            learnMoreURL: URL(string: "https://github.com/sozercan/kaset/releases")
+            learnMoreURL: URL(string: Self.releasesURLString)
         ),
     ]
 
@@ -135,7 +142,7 @@ enum WhatsNewProvider {
     private static func performRequest(url: URL, session: URLSession = .shared) async -> WhatsNew? {
         var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.timeoutInterval = 10
+        request.timeoutInterval = Self.releaseRequestTimeoutSeconds
 
         do {
             let (data, response) = try await session.data(for: request)

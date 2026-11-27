@@ -240,7 +240,7 @@ extension SingletonPlayerWebView {
         """
         (function() {
             'use strict';
-            const bridge = window.webkit.messageHandlers.singletonPlayer;
+            const bridge = window.webkit.messageHandlers.\(WebMessageHandler.singletonPlayer);
             \(eventTimestampFunctionJS)
             const observerEpoch = (window.performance && performance.timeOrigin)
                 ? performance.timeOrigin : Date.now();

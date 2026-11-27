@@ -41,6 +41,10 @@ final class YouTubeWatchViewModel {
     /// Watch-page companion data.
     private(set) var data: WatchNextData = .empty
 
+    private(set) var isLoadingRelated = false
+    private(set) var didFailLoadingRelated = false
+    private var relatedLoadTask: Task<Void, Never>?
+
     /// Watch-scoped Ask Gemini state. The child owns all of its request tasks
     /// and opaque conversation state.
     let ask: YouTubeAskViewModel
@@ -181,9 +185,49 @@ final class YouTubeWatchViewModel {
         }
     }
 
+    /// Loads one more related page when the bottom of the watch rail appears.
+    func loadMoreRelated() async {
+        if let relatedLoadTask {
+            await relatedLoadTask.value
+            return
+        }
+        guard let continuation = self.data.relatedContinuation else { return }
+        let generation = self.loadGeneration
+        let task = Task { [weak self] in
+            guard let self else { return }
+            self.isLoadingRelated = true
+            defer {
+                if generation == self.loadGeneration {
+                    self.isLoadingRelated = false
+                    self.relatedLoadTask = nil
+                }
+            }
+            do {
+                let page = try await self.client.getWatchRelatedContinuation(continuation: continuation)
+                guard !Task.isCancelled,
+                      generation == self.loadGeneration,
+                      self.data.relatedContinuation == continuation else { return }
+                let seen = Set(self.data.related.map(\.videoId))
+                self.data.related.append(contentsOf: page.videos.filter { !seen.contains($0.videoId) })
+                self.data.relatedContinuation = page.continuation == continuation ? nil : page.continuation
+                self.didFailLoadingRelated = false
+            } catch {
+                guard generation == self.loadGeneration, !(error is CancellationError) else { return }
+                self.didFailLoadingRelated = true
+                self.logger.error("Failed to load related videos: \(error.localizedDescription)")
+            }
+        }
+        self.relatedLoadTask = task
+        await task.value
+    }
+
     /// Invalidates the current route load and discards all Ask state.
     func cancel() {
         self.loadGeneration += 1
+        self.relatedLoadTask?.cancel()
+        self.relatedLoadTask = nil
+        self.isLoadingRelated = false
+        self.didFailLoadingRelated = false
         self.commentsLoadTask?.cancel()
         self.commentsLoadTask = nil
         self.commentsGeneration += 1
@@ -198,6 +242,10 @@ final class YouTubeWatchViewModel {
 
     private func resetAccountScopedWatchState() {
         self.loadGeneration += 1
+        self.relatedLoadTask?.cancel()
+        self.relatedLoadTask = nil
+        self.isLoadingRelated = false
+        self.didFailLoadingRelated = false
         self.commentsLoadTask?.cancel()
         self.commentsLoadTask = nil
         self.commentsGeneration += 1

@@ -19,8 +19,10 @@ protocol YouTubeWatchPlaybackControlling: AnyObject {
     func prepare(webKitManager: WebKitManager, playerService: YouTubePlayerService, usesCookieFreeDataStore: Bool)
     func loadVideo(videoId: String)
     func reloadVideo(videoId: String, resumeAt seconds: Double?)
+    /// Cancels a pending load. `stopsValidatedDocument` is true only for the
+    /// loading timeout, which may stop a stalled validated document in place.
     @discardableResult
-    func cancelPendingLoad() -> Bool
+    func cancelPendingLoad(stopsValidatedDocument: Bool) -> WebPlaybackPendingLoadCancellation
     func playPause()
     func play()
     func pause()
@@ -322,6 +324,8 @@ final class YouTubePlayerService {
     let playbackController: any YouTubeWatchPlaybackControlling
     private var usesCookieFreePlaybackDataStore = false
     private let playbackLoadingTimeout: Duration
+    /// Extra wait after a timeout stopped a stalled validated document.
+    private let playbackLoadingFollowUpTimeout: Duration
     private let logger = DiagnosticsLogger.player
 
     /// Whether a playing video should pop out into the floating window when the
@@ -334,12 +338,14 @@ final class YouTubePlayerService {
         webKitManager: WebKitManager = .shared,
         playbackController: (any YouTubeWatchPlaybackControlling)? = nil,
         shouldPopOutOnNavigateAway: @escaping @MainActor () -> Bool = { SettingsManager.shared.popOutVideoOnNavigateAway },
-        playbackLoadingTimeout: Duration = .seconds(15)
+        playbackLoadingTimeout: Duration = .seconds(15),
+        playbackLoadingFollowUpTimeout: Duration = .seconds(10)
     ) {
         self.webKitManager = webKitManager
         self.playbackController = playbackController ?? YouTubeWatchWebView.shared
         self.shouldPopOutOnNavigateAway = shouldPopOutOnNavigateAway
         self.playbackLoadingTimeout = playbackLoadingTimeout
+        self.playbackLoadingFollowUpTimeout = playbackLoadingFollowUpTimeout
     }
 
     // MARK: - Commands
@@ -679,8 +685,8 @@ final class YouTubePlayerService {
     func performPause() {
         self.autoplayRecoveryRequestGeneration &+= 1
         self.activateExplicitPauseIntent()
-        let didCancelPendingLoad = self.playbackController.cancelPendingLoad()
-        if didCancelPendingLoad {
+        let cancellation = self.playbackController.cancelPendingLoad(stopsValidatedDocument: false)
+        if cancellation == .cancelled {
             // Cancellation synchronously re-enters the service's retry path.
             // Reassert the terminal user intent before issuing the raw pause.
             self.activateExplicitPauseIntent()
@@ -970,13 +976,19 @@ final class YouTubePlayerService {
 
     // MARK: - Captions & Quality
 
+    /// Number of attempts (count) when polling caption tracks and the storyboard spec.
+    private static let captionRetryCount = 3
+
+    /// Delay between caption/storyboard polling attempts (1500 ms).
+    private static let captionRetryDelay: Duration = .milliseconds(1500)
+
     /// Loads the caption tracks and quality levels the watch page offers.
     /// Retries briefly — the captions module often isn't ready the moment
     /// playback starts — and reads the player's actual caption state
     /// (YouTube persists captions-on across sessions).
     func refreshPlaybackOptions() async {
         let videoId = self.currentVideo?.videoId
-        for attempt in 0 ..< 3 {
+        for attempt in 0 ..< Self.captionRetryCount {
             let tracks = await self.playbackController.availableCaptionTracks()
             guard self.currentVideo?.videoId == videoId else { return }
 
@@ -990,10 +1002,10 @@ final class YouTubePlayerService {
             self.currentQuality = await self.playbackController.currentQualityLevel()
             self.activeCaptionLanguageCode = await self.playbackController.currentCaptionLanguageCode()
 
-            if !tracks.isEmpty || attempt == 2 {
+            if !tracks.isEmpty || attempt == Self.captionRetryCount - 1 {
                 return
             }
-            try? await Task.sleep(for: .milliseconds(1500))
+            try? await Task.sleep(for: Self.captionRetryDelay)
         }
     }
 
@@ -1039,7 +1051,7 @@ final class YouTubePlayerService {
             }
         }
 
-        for attempt in 0 ..< 3 {
+        for attempt in 0 ..< Self.captionRetryCount {
             let spec = await self.playbackController.storyboardSpec(expectedVideoId: videoId)
             guard self.currentVideo?.videoId == videoId else { return }
             if let spec {
@@ -1047,13 +1059,13 @@ final class YouTubePlayerService {
                 self.storyboardFetchVideoId = videoId
                 return
             }
-            if attempt == 2 {
+            if attempt == Self.captionRetryCount - 1 {
                 // Retries exhausted on real content: cache the negative result
                 // so we don't loop forever on a storyboard-less video.
                 self.storyboardFetchVideoId = videoId
                 return
             }
-            try? await Task.sleep(for: .milliseconds(1500))
+            try? await Task.sleep(for: Self.captionRetryDelay)
         }
     }
 
@@ -1151,9 +1163,37 @@ extension YouTubePlayerService {
                   self.isPlaybackLoading,
                   self.currentVideo?.videoId == videoId
             else { return }
-            if !self.playbackController.cancelPendingLoad() {
+            switch self.playbackController.cancelPendingLoad(stopsValidatedDocument: true) {
+            case .cancelled:
+                break
+            case .stoppedValidatedDocument:
+                // Loading stays active: the ready STATE_UPDATE that follows the
+                // unblocked document ends it. Bound the wait with one follow-up.
+                self.armPlaybackLoadingFollowUp(loadingGeneration: loadingGeneration, videoId: videoId)
+            case .nothingToCancel:
                 self.deferCurrentVideoReload()
             }
+        }
+    }
+
+    /// Reuses the loading timeout task slot, so a new load, ready media, or a
+    /// finished load cancels it. A pause in the meantime also disarms it.
+    private func armPlaybackLoadingFollowUp(loadingGeneration: UInt64, videoId: String?) {
+        let timeout = self.playbackLoadingFollowUpTimeout
+        self.playbackLoadingTimeoutTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: timeout)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled,
+                  let self,
+                  self.playbackLoadingGeneration == loadingGeneration,
+                  self.isPlaybackLoading,
+                  self.desiredPlaybackIntent == .playing,
+                  self.currentVideo?.videoId == videoId
+            else { return }
+            self.deferCurrentVideoReload()
         }
     }
 

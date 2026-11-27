@@ -25,7 +25,10 @@ struct PlaylistTrackRow<Menu: View>: View {
     var body: some View {
         self.rowContent
             .background { self.playbackButton }
-            .onHover { hovering in self.isHovered = hovering }
+            .onHover { hovering in
+                guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
+                self.isHovered = hovering
+            }
             .contextMenu { self.menu() }
     }
 

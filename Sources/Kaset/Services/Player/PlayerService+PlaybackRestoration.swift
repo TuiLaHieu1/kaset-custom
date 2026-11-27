@@ -4,6 +4,9 @@ import Foundation
 
 @MainActor
 extension PlayerService {
+    /// How long to wait for the web page to restore a track before using the persisted one (8 s).
+    private static let restoredLoadFallbackTimeout: Duration = .seconds(8)
+
     func updateAdPlaybackState(
         isShowingAd: Bool,
         observedProgress: TimeInterval,
@@ -260,7 +263,7 @@ extension PlayerService {
         // Give YT Music a chance to restore its server-synced track first.
         // If no track arrives from the web page in time, fall back to the persisted one.
         Task {
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: Self.restoredLoadFallbackTimeout)
             guard self.restoredPlaybackSessionGeneration == restoreGeneration,
                   self.isPendingRestoredLoadDeferred,
                   self.isAwaitingWebRestoredTrack

@@ -1,6 +1,30 @@
 import Foundation
+import WebKit
 
 extension YouTubeWatchWebView {
+    /// Before a loading timeout stops a validated document's stalled loads,
+    /// detach its tracked navigations so the resulting -999 is ignored instead
+    /// of handled as a document failure (which would invalidate the generation).
+    func detachDocumentNavigationsForValidatedStop() {
+        for (identifier, navigation) in self.documentNavigations {
+            self.cancelledDocumentNavigations[identifier] = WebPlaybackCancelledNavigation(
+                generation: navigation.generation,
+                shouldReportFailure: true
+            )
+        }
+        self.documentNavigations.removeAll()
+        self.hasTimeoutStoppedDocument = true
+    }
+
+    func consumeCancelledDocumentNavigation(
+        _ navigation: WKNavigation?
+    ) -> WebPlaybackCancelledNavigation? {
+        guard let navigation else { return nil }
+        return self.cancelledDocumentNavigations.removeValue(
+            forKey: navigation
+        )
+    }
+
     /// Document-start state handed to each new watch page.
     ///
     /// `documentGeneration` scopes bridge messages to this page. `pendingSeek`,
@@ -241,7 +265,7 @@ extension YouTubeWatchWebView {
     // swiftlint:enable function_body_length
 
     nonisolated static func watchURL(videoId: String, documentGeneration: UInt64) -> URL? {
-        var components = URLComponents(string: "https://www.youtube.com/watch")
+        var components = URLComponents(string: "https://\(YouTubeClient.host)/watch")
         components?.queryItems = [
             URLQueryItem(name: "v", value: videoId),
             URLQueryItem(
@@ -277,7 +301,7 @@ extension YouTubeWatchWebView {
         sourceScheme: String,
         sourceHost: String
     ) -> Bool {
-        isMainFrame && sourceScheme == "https" && sourceHost == "www.youtube.com"
+        isMainFrame && sourceScheme == "https" && sourceHost == YouTubeClient.host
     }
 
     nonisolated static func acceptsMainFrameResponse(
@@ -287,7 +311,7 @@ extension YouTubeWatchWebView {
     ) -> Bool {
         WebPlaybackDocumentGeneration.acceptsMainFrameResponse(
             response,
-            expectedHost: "www.youtube.com",
+            expectedHost: YouTubeClient.host,
             expectedVideoID: expectedVideoID,
             allowsInternalBlank: documentGeneration.ownsBlankNavigation(response.url)
         )

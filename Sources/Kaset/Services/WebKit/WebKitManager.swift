@@ -79,8 +79,11 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     /// Minimum interval between cookie backup operations (in seconds).
     static let cookieDebounceInterval: Duration = .seconds(5)
 
+    /// The YouTube Music host name (single source of truth for host comparisons).
+    nonisolated static let musicHost = "music.youtube.com"
+
     /// The YouTube Music origin URL.
-    static let origin = "https://music.youtube.com"
+    static let origin = "https://\(musicHost)"
 
     @MainActor
     let webExtensionController = WKWebExtensionController()
@@ -92,6 +95,8 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     nonisolated static let fallbackAuthCookieName = "SAPISID"
 
     /// Custom user agent to appear as Safari to avoid "browser not supported" errors.
+    /// Intentionally differs from `APISessionConfiguration.userAgent` (macOS 14_0 vs 10_15_7): this is
+    /// the WebView identity, while the API clients use the frozen 10_15_7 string.
     static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
     let logger = DiagnosticsLogger.webKit
@@ -217,10 +222,18 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
             }
 
             try self.webExtensionController.load(context)
+            let extensionName = webExtension.displayName ?? url.lastPathComponent
+            var backgroundLoaded = true
             if webExtension.hasBackgroundContent {
-                try? await context.loadBackgroundContent()
+                do {
+                    try await context.loadBackgroundContent()
+                } catch {
+                    backgroundLoaded = false
+                    self.logger.error("Failed to load background content for extension \(extensionName): \(error.localizedDescription)")
+                }
             }
-            self.logger.info("Loaded extension \(webExtension.displayName ?? url.lastPathComponent) (\(webExtension.version ?? "?")). Options: \(context.optionsPageURL?.absoluteString ?? "none")")
+            let backgroundNote = backgroundLoaded ? "" : " (background content failed to load)"
+            self.logger.info("Loaded extension \(extensionName) (\(webExtension.version ?? "?"))\(backgroundNote). Options: \(context.optionsPageURL?.absoluteString ?? "none")")
         } catch {
             self.logger.error("Failed to load extension at \(url.path): \(error.localizedDescription)")
         }
@@ -666,6 +679,12 @@ enum SessionSwitchError: LocalizedError {
 }
 
 extension WebKitManager {
+    /// Number of attempts (count) when verifying the session identity after a switch.
+    private static let identitySwitchMaxAttempts = 5
+
+    /// Delay between identity verification attempts (400 ms).
+    private static let identitySwitchPollDelay: Duration = .milliseconds(400)
+
     /// Switches the shared cookie session's active delegated identity by
     /// navigating a transient WebView to a server-issued account-switch URL.
     ///
@@ -725,16 +744,16 @@ extension WebKitManager {
         // read-only verification. Correctness across concurrent pins relies on
         // ordering (the surviving navigation runs last), not on cancellation —
         // stopLoading() cannot revert cookies already set mid-redirect.
-        for attempt in 0 ..< 5 {
+        for attempt in 0 ..< Self.identitySwitchMaxAttempts {
             if let dataSyncId = try? await Self.readDataSyncId(from: webView),
                Self.dataSyncId(dataSyncId, matches: expectedBrandId)
             {
                 self.logger.info("Session identity switch verified")
                 return
             }
-            if attempt < 4 {
+            if attempt < Self.identitySwitchMaxAttempts - 1 {
                 // Use a throwing sleep so cancellation breaks the poll loop.
-                try await Task.sleep(for: .milliseconds(400))
+                try await Task.sleep(for: Self.identitySwitchPollDelay)
             }
         }
 

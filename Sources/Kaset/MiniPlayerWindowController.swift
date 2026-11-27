@@ -106,7 +106,7 @@ final class MiniPlayerWindowController {
         window.playerService = playerService
         window.contentView = hostingView
         window.isReleasedWhenClosed = false
-        window.title = "Mini Player"
+        window.title = String(localized: "Mini Player")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.delegate = nil

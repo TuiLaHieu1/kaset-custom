@@ -192,7 +192,9 @@ final class HomeItemShelfView: NSObject {
         super.init()
 
         self.documentView.hoverHandler = { [weak self] point in
-            guard let self else { return }
+            guard let self,
+                  ScrollActivityMonitor.shared.allowsHover(point != nil)
+            else { return }
             self.updateHover(at: point)
             self.containerView.setHovering(point != nil)
         }

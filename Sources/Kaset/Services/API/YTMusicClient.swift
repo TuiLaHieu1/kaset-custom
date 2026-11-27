@@ -57,7 +57,7 @@ final class YTMusicClient: YTMusicClientProtocol {
     var accountScopeProvider: (() -> String?)?
 
     /// YouTube Music API base URL.
-    private static let baseURL = "https://music.youtube.com/youtubei/v1"
+    private static let baseURL = "https://\(WebKitManager.musicHost)/youtubei/v1"
 
     /// Client version for WEB_REMIX.
     private static let clientVersion = "1.20231204.01.00"
@@ -1983,7 +1983,7 @@ final class YTMusicClient: YTMusicClientProtocol {
                 "osName": "Macintosh",
                 "osVersion": "10_15_7",
                 "platform": "DESKTOP",
-                "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+                "userAgent": APISessionConfiguration.userAgent,
                 "utcOffsetMinutes": InnerTubeSupport.utcOffsetMinutes(for: .current),
             ],
             "user": userDict,
@@ -2226,17 +2226,17 @@ final class YTMusicClient: YTMusicClientProtocol {
 @MainActor
 final class YTMusicAPIKeyResolver {
     nonisolated static let environmentVariable = "KASET_YTMUSIC_API_KEY"
-    nonisolated static let defaultWebClientURL = URL(string: "https://music.youtube.com")!
+    nonisolated static let defaultWebClientURL = URL(string: "https://\(WebKitManager.musicHost)")
 
     private let session: URLSession
     private let environment: @Sendable (String) -> String?
-    private let webClientURL: URL
+    private let webClientURL: URL?
     private var cachedAPIKey: String?
     private var inFlightResolve: Task<String, any Error>?
 
     init(
         session: URLSession = .shared,
-        webClientURL: URL = defaultWebClientURL,
+        webClientURL: URL? = defaultWebClientURL,
         environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] }
     ) {
         self.session = session
@@ -2259,6 +2259,10 @@ final class YTMusicAPIKeyResolver {
 
         if let inFlightResolve {
             return try await inFlightResolve.value
+        }
+
+        guard let webClientURL else {
+            throw YTMusicError.parseError(message: "Invalid web client URL")
         }
 
         let task = Task { [session, webClientURL] in

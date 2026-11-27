@@ -224,7 +224,7 @@ extension PlayerService {
 
                 // The browse metadata can lag briefly, so delay the refresh and keep
                 // the optimistic library state if the response is still stale.
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: TimingConstants.metadataRefreshDelay)
 
                 guard self.songLikeStatusManager.activeAccountID == activeAccountID,
                       self.accountSessionGeneration == accountSessionGeneration,

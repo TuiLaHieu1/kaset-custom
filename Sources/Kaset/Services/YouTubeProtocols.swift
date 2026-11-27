@@ -58,6 +58,9 @@ protocol YouTubeClientProtocol: Sendable {
     /// Fetches watch-page companion data (metadata + related videos).
     func getWatchNext(videoId: String) async throws -> WatchNextData
 
+    /// Fetches more videos from the current watch page's related rail.
+    func getWatchRelatedContinuation(continuation: String) async throws -> YouTubeFeed
+
     /// Fetches normal watch data and an optional Ask Gemini bootstrap from one
     /// shared `next` response.
     func getWatchPage(videoId: String) async throws -> YouTubeWatchPage
@@ -147,6 +150,10 @@ protocol YouTubeClientProtocol: Sendable {
 // MARK: - YouTubeClientProtocol Convenience
 
 extension YouTubeClientProtocol {
+    func getWatchRelatedContinuation(continuation _: String) async throws -> YouTubeFeed {
+        .empty
+    }
+
     /// Fetches watch history using the cache (the default for normal loads).
     func getHistory() async throws -> YouTubeFeed {
         try await self.getHistory(forceRefresh: false)

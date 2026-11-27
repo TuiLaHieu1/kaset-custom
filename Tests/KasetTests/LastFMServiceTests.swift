@@ -195,6 +195,22 @@ struct LastFMServiceTests {
         #expect(valid == false)
     }
 
+    @Test("isTrustedAuthURL accepts only https last.fm hosts")
+    func trustedAuthURL() {
+        let cases: [(String, Bool)] = [
+            ("https://www.last.fm/api/auth?token=x", true),
+            ("https://last.fm/api/auth", true),
+            ("http://www.last.fm/api/auth", false),
+            ("file:///etc/passwd", false),
+            ("https://evil-last.fm/api/auth", false),
+            ("https://last.fm.evil.com/", false),
+        ]
+        for (string, expected) in cases {
+            let url = URL(string: string)
+            #expect(url.map(LastFMService.isTrustedAuthURL) == expected, "\(string)")
+        }
+    }
+
     // MARK: - Response Parsing (Fix #3: corrected metadata)
 
     @Test("parseScrobbleResponse reads corrected name from #text, not flag")

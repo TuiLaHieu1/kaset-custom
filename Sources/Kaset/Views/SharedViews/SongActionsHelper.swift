@@ -180,11 +180,11 @@ enum SongActionsHelper {
     ) {
         let owner = playerService.currentAccountMutationOwner
         let alert = NSAlert()
-        alert.messageText = "Delete “\(playlist.title)”?"
-        alert.informativeText = "This permanently deletes the playlist from YouTube Music. You can only delete playlists you created."
+        alert.messageText = String(localized: "Delete “\(playlist.title)”?")
+        alert.informativeText = String(localized: "This permanently deletes the playlist from YouTube Music. You can only delete playlists you created.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Delete Playlist")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Delete Playlist"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
 
         let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .alertFirstButtonReturn,
@@ -247,13 +247,13 @@ enum SongActionsHelper {
         completion: @escaping (Result<Playlist, PlaylistCreationFailure>) -> Void
     ) {
         let alert = NSAlert()
-        alert.messageText = "Create Playlist"
+        alert.messageText = String(localized: "Create Playlist")
         alert.informativeText = informativeText
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Create"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let titleField = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
-        titleField.placeholderString = "Playlist name"
+        titleField.placeholderString = String(localized: "Playlist name")
         alert.accessoryView = titleField
 
         let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
@@ -261,8 +261,8 @@ enum SongActionsHelper {
             let title = titleField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else {
                 completion(.failure(PlaylistCreationFailure(
-                    message: "Playlist Name Required",
-                    recoverySuggestion: "Enter a name for the playlist and try again."
+                    message: String(localized: "Playlist Name Required"),
+                    recoverySuggestion: String(localized: "Enter a name for the playlist and try again.")
                 )))
                 return
             }
@@ -285,7 +285,7 @@ enum SongActionsHelper {
         alert.messageText = failure.message
         alert.informativeText = failure.recoverySuggestion
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: String(localized: "OK"))
 
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {
             alert.beginSheetModal(for: window)
@@ -301,7 +301,7 @@ enum SongActionsHelper {
     ) async {
         guard !Task.isCancelled, request.isValid() else {
             completion(.failure(PlaylistCreationFailure(
-                message: "Unable to Create Playlist",
+                message: String(localized: "Unable to Create Playlist"),
                 recoverySuggestion: "Try again after switching accounts."
             )))
             return
@@ -354,13 +354,13 @@ enum SongActionsHelper {
             completion(.success(playlist))
         } catch is CancellationError {
             completion(.failure(PlaylistCreationFailure(
-                message: "Unable to Create Playlist",
+                message: String(localized: "Unable to Create Playlist"),
                 recoverySuggestion: "Try again after switching accounts."
             )))
         } catch {
             completion(.failure(PlaylistCreationFailure(
-                message: "Unable to Create Playlist",
-                recoverySuggestion: "Check your connection and try again."
+                message: String(localized: "Unable to Create Playlist"),
+                recoverySuggestion: String(localized: "Check your connection and try again.")
             )))
             DiagnosticsLogger.ui.error("Failed to create playlist: \(error.localizedDescription)")
         }
@@ -368,10 +368,10 @@ enum SongActionsHelper {
 
     private static func presentPlaylistDeletionError(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "Unable to Delete Playlist"
-        alert.informativeText = "Make sure this is a playlist you created, then try again.\n\n\(error.localizedDescription)"
+        alert.messageText = String(localized: "Unable to Delete Playlist")
+        alert.informativeText = String(localized: "Make sure this is a playlist you created, then try again.\n\n\(error.localizedDescription)")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: String(localized: "OK"))
 
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {
             alert.beginSheetModal(for: window)

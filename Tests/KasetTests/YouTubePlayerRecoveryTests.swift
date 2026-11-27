@@ -358,7 +358,7 @@ struct YouTubePlayerRecoveryTests {
             videoId: "abc"
         ))
         self.sut.reloadCurrentVideoForIdentitySwitch()
-        self.controller.cancelPendingLoadResult = true
+        self.controller.cancelPendingLoadResult = .cancelled
 
         self.sut.playPause()
 

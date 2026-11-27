@@ -174,7 +174,7 @@ enum AccountsListParser {
     /// The API returns this as a root-relative path (`/signin?...`); it must be
     /// resolved against the YouTube origin. Also handles protocol-relative and
     /// already-absolute forms defensively.
-    static func resolveSigninURL(_ urlString: String, origin: String = "https://www.youtube.com") -> URL? {
+    static func resolveSigninURL(_ urlString: String, origin: String = "https://\(YouTubeClient.host)") -> URL? {
         let resolvedURL: URL? = if urlString.hasPrefix("http://") || urlString.hasPrefix("https://") {
             URL(string: urlString)
         } else if urlString.hasPrefix("//") {
@@ -190,7 +190,7 @@ enum AccountsListParser {
 
     static func isAllowedSigninURL(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" &&
-            url.host?.lowercased() == "www.youtube.com" &&
+            url.host?.lowercased() == YouTubeClient.host &&
             url.path == "/signin"
     }
 }

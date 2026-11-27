@@ -166,6 +166,7 @@ private struct FavoriteItemCard: View {
         }
         .buttonStyle(.interactiveCard)
         .onHover { hovering in
+            guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
             withAnimation(AppAnimation.quick) {
                 self.isHovering = hovering
             }

@@ -73,7 +73,7 @@ extension SingletonPlayerWebView {
         return """
         (function(targetVideoId, sourceVideoId) {
             const bridge = window.webkit && window.webkit.messageHandlers
-                && window.webkit.messageHandlers.singletonPlayer;
+                && window.webkit.messageHandlers.\(WebMessageHandler.singletonPlayer);
             const injectionAttemptId = \(attemptGeneration);
             const documentID = Number(window.__kasetDocumentID || 0);
             const documentGeneration = Number(window.__kasetDocumentGeneration || 0);

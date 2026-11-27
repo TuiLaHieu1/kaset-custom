@@ -631,7 +631,7 @@ struct KasetApp: App {
                     // Let the AppKit mini-player window order front before hiding
                     // the main SwiftUI scene. Otherwise AppKit can see a transient
                     // no-visible-window state and terminate the app.
-                    try? await Task.sleep(for: .milliseconds(100))
+                    try? await Task.sleep(for: TimingConstants.windowSettleDelay)
                     guard self.playerService.isMiniPlayerVisible,
                           self.playerService.miniPlayerMode == .switchFromMainWindow
                     else { return }
@@ -650,7 +650,7 @@ struct KasetApp: App {
         let alreadyOnSearch = self.navigationSelection == .search
         self.navigationSelection = .search
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: TimingConstants.windowSettleDelay)
             if alreadyOnSearch {
                 self.sidebarNavigationReselectGenerations[.search, default: 0] += 1
             }
@@ -666,7 +666,7 @@ struct KasetApp: App {
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: TimingConstants.windowSettleDelay)
             _ = self.focusExistingMainWindow()
         }
     }

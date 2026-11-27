@@ -23,7 +23,8 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
     private(set) var tearDownCount = 0
     private(set) var prepareCount = 0
     private(set) var cancelPendingLoadCount = 0
-    var cancelPendingLoadResult = false
+    private(set) var cancelPendingLoadStopsValidatedDocument: [Bool] = []
+    var cancelPendingLoadResult: WebPlaybackPendingLoadCancellation = .nothingToCancel
     var onCancelPendingLoad: (() -> Void)?
     var onLoadVideo: ((String) -> Void)?
     var onSeek: ((Double) -> Void)?
@@ -42,8 +43,9 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         self.reloadResumeSeconds.append(seconds)
     }
 
-    func cancelPendingLoad() -> Bool {
+    func cancelPendingLoad(stopsValidatedDocument: Bool) -> WebPlaybackPendingLoadCancellation {
         self.cancelPendingLoadCount += 1
+        self.cancelPendingLoadStopsValidatedDocument.append(stopsValidatedDocument)
         self.onCancelPendingLoad?()
         return self.cancelPendingLoadResult
     }

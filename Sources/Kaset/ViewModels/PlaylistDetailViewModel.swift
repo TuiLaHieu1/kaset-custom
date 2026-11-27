@@ -9,6 +9,9 @@ import os
 @MainActor
 @Observable
 final class PlaylistDetailViewModel {
+    /// Delay between refresh polls while the library state is stale (250 ms).
+    private static let stalledRefreshPollDelay: Duration = .milliseconds(250)
+
     private struct LiveSyncTask {
         let id: UUID
         let snapshot: LikedMusicRequestSnapshot?
@@ -217,7 +220,7 @@ final class PlaylistDetailViewModel {
                     consecutiveStalls = 0
                 } else {
                     consecutiveStalls += 1
-                    try? await Task.sleep(for: .milliseconds(250))
+                    try? await Task.sleep(for: Self.stalledRefreshPollDelay)
                 }
             }
         }

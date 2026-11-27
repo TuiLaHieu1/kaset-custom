@@ -85,13 +85,25 @@ final class ExtensionsManager {
     // MARK: - Persistence
 
     private static func load(from persistenceURL: URL?) -> [ManagedExtension] {
-        guard let url = persistenceURL,
-              let data = try? Data(contentsOf: url),
-              let decoded = try? JSONDecoder().decode([ManagedExtension].self, from: data)
-        else {
+        guard let url = persistenceURL, FileManager.default.fileExists(atPath: url.path) else {
             return []
         }
-        return decoded
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            DiagnosticsLogger.extensions.error("Failed to read extensions list: \(error.localizedDescription)")
+            return []
+        }
+
+        do {
+            return try JSONDecoder().decode([ManagedExtension].self, from: data)
+        } catch {
+            // Move the file aside so the next save does not overwrite it with an empty list.
+            PersistenceQuarantine.quarantineCorruptFile(at: url, reason: error)
+            return []
+        }
     }
 
     private func save() {

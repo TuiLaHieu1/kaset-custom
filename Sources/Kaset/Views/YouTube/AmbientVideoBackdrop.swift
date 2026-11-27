@@ -344,14 +344,14 @@ struct AmbientVideoBackdrop: View {
     /// `thumbnailURL`.
     private var fallbackThumbnailURL: URL? {
         guard let videoId else { return nil }
-        return URL(string: "https://i.ytimg.com/vi/\(videoId)/mqdefault.jpg")
+        return YouTubeThumbnailURL.url(videoId: videoId, name: "mqdefault")
     }
 
     /// YouTube's three evenly-sampled storyboard stills (start/mid/end) — the
     /// `.live` fallback when no full storyboard spec is available.
     private func storyboardFrameURLs() -> [URL] {
         guard let videoId else { return [] }
-        return (1 ... 3).compactMap { URL(string: "https://i.ytimg.com/vi/\(videoId)/\($0).jpg") }
+        return (1 ... 3).compactMap { YouTubeThumbnailURL.url(videoId: videoId, name: "\($0)") }
     }
 
     // MARK: Off-main extraction

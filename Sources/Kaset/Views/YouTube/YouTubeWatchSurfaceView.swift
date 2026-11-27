@@ -15,10 +15,15 @@ struct YouTubeWatchSurfaceView: NSViewRepresentable {
     /// from the newly active page.
     let expectedVideoId: String?
     let isFullScreen: Bool
+    /// The floating video window's host. It claims only while the surface is
+    /// popped out, so a closing window cannot take the surface back from the
+    /// inline watch view that a new `play` just docked it into.
+    let isFloatingWindow: Bool
 
-    init(expectedVideoId: String? = nil, isFullScreen: Bool = false) {
+    init(expectedVideoId: String? = nil, isFullScreen: Bool = false, isFloatingWindow: Bool = false) {
         self.expectedVideoId = expectedVideoId
         self.isFullScreen = isFullScreen
+        self.isFloatingWindow = isFloatingWindow
     }
 
     func makeNSView(context _: Context) -> YouTubeWatchContainerView {
@@ -38,6 +43,7 @@ struct YouTubeWatchSurfaceView: NSViewRepresentable {
         // This prevents the dismissed full-screen view from stealing the WebView during fade-out.
         guard YouTubeWatchSurfaceAttachment.acceptsPresentation(
             isFullScreen: self.isFullScreen,
+            isFloatingWindow: self.isFloatingWindow,
             location: self.youtubePlayer.surfaceLocation,
             showFullScreenVideo: self.youtubePlayer.showFullScreenVideo
         ) else { return }
@@ -56,9 +62,13 @@ struct YouTubeWatchSurfaceView: NSViewRepresentable {
 enum YouTubeWatchSurfaceAttachment {
     static func acceptsPresentation(
         isFullScreen: Bool,
+        isFloatingWindow: Bool = false,
         location: YouTubePlayerService.SurfaceLocation,
         showFullScreenVideo: Bool
     ) -> Bool {
+        if isFloatingWindow {
+            return location == .floating
+        }
         if isFullScreen {
             return location == .inline && showFullScreenVideo
         }
@@ -78,6 +88,10 @@ enum YouTubeWatchSurfaceAttachment {
         guard surface.superview !== container else { return true }
         surface.removeFromSuperview()
         container.addSubview(surface)
+        if container.bounds.width >= 3, container.bounds.height >= 3 {
+            surface.frame = container.bounds.insetBy(dx: -1.5, dy: -1.5)
+        }
+        container.needsLayout = true
         return true
     }
 }

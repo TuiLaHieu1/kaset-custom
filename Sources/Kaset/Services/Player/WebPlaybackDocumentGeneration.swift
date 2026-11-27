@@ -15,6 +15,19 @@ struct WebPlaybackTrackedNavigation: Equatable {
     }
 }
 
+// MARK: - WebPlaybackPendingLoadCancellation
+
+/// Result of cancelling a pending watch-page load.
+enum WebPlaybackPendingLoadCancellation: Equatable {
+    /// A navigation was torn down and its generation invalidated.
+    case cancelled
+    /// The validated document for the current video was kept; only its
+    /// stalled loading was stopped. Its generation stays accepted.
+    case stoppedValidatedDocument
+    /// Nothing tracked was cancelled.
+    case nothingToCancel
+}
+
 // MARK: - WebPlaybackCancelledNavigation
 
 struct WebPlaybackCancelledNavigation {
@@ -199,6 +212,48 @@ struct WebPlaybackDocumentGeneration: Equatable {
             self.validatedPlaybackResponse = nil
         }
         return didCancelCurrentProvisional
+    }
+
+    /// Returns whether cancelling a pending load must tear down this tracked
+    /// navigation (cancel, `stopLoading`, and invalidate its generation).
+    ///
+    /// A committed navigation that was validated for the current video already
+    /// owns the playback document. A live watch page can keep streaming without
+    /// reaching `didFinish`, so tearing it down would orphan its bridge messages.
+    /// Committed intermediaries (auth/consent) are still cancellable.
+    static func cancelsCommittedNavigation(
+        _ navigation: WebPlaybackTrackedNavigation,
+        currentGeneration: UInt64
+    ) -> Bool {
+        navigation.didCommit
+            && navigation.generation == currentGeneration
+            && !navigation.didActivatePlaybackOrigin
+    }
+
+    /// Decides what a pending-load cancellation does once tracked navigations
+    /// have been examined.
+    ///
+    /// When nothing was torn down but a committed document validated for the
+    /// current generation survives, a loading timeout may stop its stalled
+    /// subresources (`stopLoading`) so parsing ends and the player starts. The
+    /// generation stays valid so its bridge messages are still accepted.
+    /// Pause passes `stopsValidatedDocument: false` and leaves the document alone.
+    static func pendingLoadCancellationOutcome(
+        didCancelDocumentNavigation: Bool,
+        navigations: some Sequence<WebPlaybackTrackedNavigation>,
+        currentGeneration: UInt64,
+        stopsValidatedDocument: Bool
+    ) -> WebPlaybackPendingLoadCancellation {
+        if didCancelDocumentNavigation {
+            return .cancelled
+        }
+        guard stopsValidatedDocument else { return .nothingToCancel }
+        let hasValidatedDocument = navigations.contains { navigation in
+            navigation.didCommit
+                && navigation.didActivatePlaybackOrigin
+                && navigation.generation == currentGeneration
+        }
+        return hasValidatedDocument ? .stoppedValidatedDocument : .nothingToCancel
     }
 
     /// Invalidates all documents issued before teardown or WebView replacement.
@@ -444,6 +499,18 @@ struct WebPlaybackDocumentGeneration: Equatable {
               let literal = String(data: data, encoding: .utf8)
         else { return "null" }
         return literal
+    }
+
+    /// Whether a new watch navigation may reuse the current page through
+    /// `window.location.replace`. A document whose stalled loading was stopped
+    /// by the loading timeout is not a trustworthy navigation source, so the
+    /// next load must start a real `WKWebView.load` with its own navigation.
+    static func usesInPageLocationReplacement(
+        currentURL: URL?,
+        host expectedHost: String,
+        hasTimeoutStoppedDocument: Bool
+    ) -> Bool {
+        !hasTimeoutStoppedDocument && self.isExpectedPlaybackURL(currentURL, host: expectedHost)
     }
 
     static func locationReplacementScript(for url: URL) -> String {

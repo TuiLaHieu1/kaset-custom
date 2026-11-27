@@ -17,9 +17,15 @@ struct LRCLibModel: Decodable {
 
 final class LRCLibProvider: LyricsProvider {
     let name = "LRCLib"
+    /// LRCLIB search endpoint.
+    private static let searchEndpoint = "https://lrclib.net/api/search"
+    /// Timeout for a LRCLIB search request (seconds).
+    private static let requestTimeoutSeconds: TimeInterval = 60
+
+    private let logger = DiagnosticsLogger.network
 
     func search(info: LyricsSearchInfo) async -> LyricResult {
-        var components = URLComponents(string: "https://lrclib.net/api/search")!
+        guard var components = URLComponents(string: Self.searchEndpoint) else { return .unavailable }
 
         let items = [
             URLQueryItem(name: "track_name", value: info.title),
@@ -32,14 +38,23 @@ final class LRCLibProvider: LyricsProvider {
 
         var request = URLRequest(url: url)
         request.setValue("Kaset/1.0", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = Self.requestTimeoutSeconds
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+                let status = (response as? HTTPURLResponse)?.statusCode
+                self.logger.warning("LRCLIB search returned unexpected response (status: \(status.map(String.init) ?? "none"))")
                 return .unavailable
             }
 
-            let results = try JSONDecoder().decode([LRCLibModel].self, from: data)
+            let results: [LRCLibModel]
+            do {
+                results = try JSONDecoder().decode([LRCLibModel].self, from: data)
+            } catch {
+                self.logger.error("Failed to decode LRCLIB search response: \(error.localizedDescription)")
+                return .unavailable
+            }
 
             // Filter out purely empty entries instrumentals
             let validParams = results.filter {
@@ -47,16 +62,16 @@ final class LRCLibProvider: LyricsProvider {
                     ($0.instrumental == false || $0.instrumental == nil)
             }
 
-            guard !validParams.isEmpty else { return .unavailable }
+            guard let firstMatch = validParams.first else { return .unavailable }
 
             // Find closest duration
-            var bestMatch = validParams.first!
+            var bestMatch = firstMatch
             if let targetDuration = info.duration {
                 bestMatch = validParams.min(by: { a, b in
                     let diffA = abs((a.duration ?? 0) - targetDuration)
                     let diffB = abs((b.duration ?? 0) - targetDuration)
                     return diffA < diffB
-                }) ?? validParams.first!
+                }) ?? firstMatch
             }
 
             if let synced = bestMatch.syncedLyrics, let parsed = LRCParser.parse(synced) {
@@ -68,6 +83,9 @@ final class LRCLibProvider: LyricsProvider {
 
             return .unavailable
         } catch {
+            if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
+                self.logger.warning("LRCLIB search request failed: \(error.localizedDescription)")
+            }
             return .unavailable
         }
     }

@@ -173,7 +173,7 @@ struct Sidebar: View {
         let owner = self.playerService.currentAccountMutationOwner
 
         SongActionsHelper.presentCreatePlaylistDialog(
-            informativeText: "Create a new playlist.",
+            informativeText: String(localized: "Create a new playlist."),
             request: SongActionsHelper.PlaylistCreationRequest(
                 client: self.client,
                 videoIds: [],

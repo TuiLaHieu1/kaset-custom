@@ -39,7 +39,7 @@ extension Song: Shareable {
         guard let encodedId = self.videoId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             return nil
         }
-        return URL(string: "https://music.youtube.com/watch?v=\(encodedId)")
+        return URL(string: "https://\(WebKitManager.musicHost)/watch?v=\(encodedId)")
     }
 }
 
@@ -58,7 +58,7 @@ extension Playlist: Shareable {
         guard let encodedId = self.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             return nil
         }
-        return URL(string: "https://music.youtube.com/playlist?list=\(encodedId)")
+        return URL(string: "https://\(WebKitManager.musicHost)/playlist?list=\(encodedId)")
     }
 }
 
@@ -79,7 +79,7 @@ extension Album: Shareable {
         guard let encodedId = self.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
             return nil
         }
-        return URL(string: "https://music.youtube.com/browse/\(encodedId)")
+        return URL(string: "https://\(WebKitManager.musicHost)/browse/\(encodedId)")
     }
 }
 
@@ -101,7 +101,7 @@ extension Artist: Shareable {
             return nil
         }
 
-        return URL(string: "https://music.youtube.com/channel/\(encodedId)")
+        return URL(string: "https://\(WebKitManager.musicHost)/channel/\(encodedId)")
     }
 }
 
@@ -122,6 +122,6 @@ extension PodcastShow: Shareable {
         guard let encodedId = self.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
             return nil
         }
-        return URL(string: "https://music.youtube.com/browse/\(encodedId)")
+        return URL(string: "https://\(WebKitManager.musicHost)/browse/\(encodedId)")
     }
 }

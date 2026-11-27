@@ -156,7 +156,7 @@ final class AppIntentsBridge {
         let deadline = clock.now.advanced(by: self.startupTimeout)
         while !self.isReady {
             guard clock.now < deadline, !Task.isCancelled else { return false }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: TimingConstants.readinessPollInterval)
         }
         return true
     }
