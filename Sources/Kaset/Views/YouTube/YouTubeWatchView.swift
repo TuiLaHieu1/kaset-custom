@@ -9,7 +9,7 @@ import SwiftUI
 /// this view owns it. Navigating away while playing hands the surface off
 /// to the floating window (`YouTubeVideoWindowController`).
 struct YouTubeWatchView: View {
-    fileprivate static let brandAccent = PackageResourceLookup.brandAccent
+    static let brandAccent = PackageResourceLookup.brandAccent
 
     let video: YouTubeVideo
 
@@ -25,34 +25,20 @@ struct YouTubeWatchView: View {
         )
     }
 
+    private enum WatchInspectorTab: String, CaseIterable {
+        case related
+        case chapters
+    }
+
     @State private var commentDraft = ""
     @State private var settings = SettingsManager.shared
     @State private var isVideoControlsRegionOnScreen = true
+    @State private var watchInspectorTab: WatchInspectorTab = .related
 
     /// The ambient backdrop style to render: the user's chosen style, or `.off`
     /// when they've disabled the feature in Settings → YouTube.
     private var ambientStyle: AmbientBackdropStyle {
         self.settings.resolvedAmbientStyle
-    }
-
-    /// 0…1 playback position, only while THIS view's video is the one playing,
-    /// for the `.live` storyboard crossfade. `nil` otherwise (guards NaN when
-    /// duration is still 0 at cold load).
-    private var ambientLiveFraction: Double? {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId,
-              self.youtubePlayer.duration > 0
-        else { return nil }
-        return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
-    }
-
-    /// Storyboard spec for the fine-grained `.live` color, but only while THIS
-    /// view's video is the one playing — so a previous video's sheets never
-    /// tint a newly-opened watch page.
-    private var ambientStoryboardSpec: String? {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
-            return nil
-        }
-        return self.youtubePlayer.storyboardSpec
     }
 
     private var askAccountScope: YouTubeAskAccountScopeObservation {
@@ -66,55 +52,58 @@ struct YouTubeWatchView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                self.videoSurface
-                    .onGeometryChange(for: Bool.self) { [bottomInset = self.bottomPlayerBarHeight] proxy in
-                        YouTubeInlineControlsVisibility.isControlsRegionVisible(
-                            videoSize: proxy.size,
-                            visibleBounds: proxy.bounds(of: .scrollView),
-                            bottomInset: bottomInset
-                        )
-                    } action: { isVisible in
-                        self.isVideoControlsRegionOnScreen = isVisible
-                    }
+        GeometryReader { viewport in
+            let relatedWidth = Self.responsiveRelatedWidth(for: viewport.size.width)
 
-                // Below the video: title/metadata + chapters/comments down the
-                // left, the related rail down the right.
-                HStack(alignment: .top, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        self.metadataSection
-
-                        if !self.viewModel.data.chapters.isEmpty {
-                            Divider()
-
-                            self.chaptersSection
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    self.videoSurface
+                        .onGeometryChange(for: Bool.self) { [bottomInset = self.bottomPlayerBarHeight] proxy in
+                            YouTubeInlineControlsVisibility.isControlsRegionVisible(
+                                videoSize: proxy.size,
+                                visibleBounds: proxy.bounds(of: .scrollView),
+                                bottomInset: bottomInset
+                            )
+                        } action: { isVisible in
+                            self.isVideoControlsRegionOnScreen = isVisible
                         }
 
-                        Divider()
+                    // Below the video: title/metadata + chapters/comments down the
+                    // left, the related rail down the right with responsive width.
+                    HStack(alignment: .top, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            self.metadataSection
 
-                        self.commentsSection
+                            if !self.viewModel.data.chapters.isEmpty {
+                                Divider()
+
+                                self.chaptersSection
+                            }
+
+                            Divider()
+
+                            self.commentsSection
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        self.relatedColumn
+                            .frame(width: relatedWidth)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    self.relatedColumn
-                        .frame(width: 360)
                 }
+                .padding(.vertical, 20)
+                .detailScrollContentInset()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 20)
         }
-        .disabled(self.viewModel.ask.isExpanded)
-        // PROTOTYPE: full-bleed ambient color behind the page. `.ignoresSafeArea`
-        // (inside the modifier) lets it bleed under the bottom player-bar inset,
-        // so the bar's Liquid Glass capsule refracts the live color.
-        .ambientVideoBackdrop(
-            videoId: self.video.videoId,
-            thumbnailURL: self.video.thumbnailURL,
-            style: self.ambientStyle,
-            liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.ambientStoryboardSpec
-        )
+        // Leaf-isolated ambient backdrop: reads `youtubePlayer.progress` only inside
+        // its own leaf view so 4–10 Hz playback ticks never invalidate `YouTubeWatchView.body`.
+        .background {
+            YouTubeWatchAmbientBackdropLeaf(
+                videoId: self.video.videoId,
+                thumbnailURL: self.video.thumbnailURL,
+                style: self.ambientStyle
+            )
+            .ignoresSafeArea()
+        }
         // The in-page metadata shows the title; keep the bar clean.
         .navigationTitle(String(localized: ""))
         // Let the ambient reach under the nav bar, like the other accent pages.
@@ -127,9 +116,9 @@ struct YouTubeWatchView: View {
             }
         }
         .overlay {
-            YouTubeAskFloatingOverlay(
-                viewModel: self.viewModel.ask,
-                playerOffsetMilliseconds: self.askPlayerOffsetMilliseconds
+            YouTubeWatchAskOverlayLeaf(
+                videoId: self.video.videoId,
+                viewModel: self.viewModel.ask
             )
         }
         .youtubeAskAccessibilityAnnouncements(viewModel: self.viewModel.ask)
@@ -153,11 +142,12 @@ struct YouTubeWatchView: View {
         .youtubePlayerBarInset(isHidden: self.showsControlsOnVideo)
     }
 
-    private var askPlayerOffsetMilliseconds: Int64 {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
-            return 0
-        }
-        return YouTubeAskPlayerOffset.milliseconds(for: self.youtubePlayer.progress)
+    /// Computes a proportional width for the right-hand Related rail (`~35%` of
+    /// available content width, clamped between `256pt` and `360pt`) so the
+    /// primary left column retains `~65%` at the `980pt` minimum window width.
+    private static func responsiveRelatedWidth(for viewportWidth: CGFloat) -> CGFloat {
+        let usableWidth = max(560, viewportWidth - 72)
+        return min(360, max(256, (usableWidth * 0.35).rounded()))
     }
 
     // MARK: - Video Surface
@@ -349,7 +339,77 @@ struct YouTubeWatchView: View {
                     }
 
                     Spacer(minLength: 0)
+
+                    self.watchActionPills
                 }
+            }
+        }
+    }
+
+    private var watchActionPills: some View {
+        HStack(spacing: 8) {
+            if self.hasPersonalAccount {
+                HStack(spacing: 2) {
+                    Button {
+                        Task { await self.youtubePlayer.toggleLike() }
+                    } label: {
+                        Image(systemName: self.youtubePlayer.currentRating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
+                            .font(.system(size: 13))
+                            .foregroundStyle(self.youtubePlayer.currentRating == .like ? Self.brandAccent : .primary)
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "Like"))
+
+                    Divider().frame(height: 14)
+
+                    Button {
+                        Task { await self.youtubePlayer.toggleDislike() }
+                    } label: {
+                        Image(systemName: self.youtubePlayer.currentRating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                            .font(.system(size: 13))
+                            .foregroundStyle(self.youtubePlayer.currentRating == .dislike ? Self.brandAccent : .primary)
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "Dislike"))
+                }
+                .padding(.horizontal, 4)
+                .background(.quaternary.opacity(0.45), in: Capsule())
+
+                Button {
+                    Task { await self.youtubePlayer.toggleWatchLater() }
+                } label: {
+                    Image(systemName: self.youtubePlayer.isInWatchLater ? "clock.fill" : "clock")
+                        .font(.system(size: 13))
+                        .foregroundStyle(self.youtubePlayer.isInWatchLater ? Self.brandAccent : .primary)
+                        .frame(width: 30, height: 30)
+                        .background(.quaternary.opacity(0.45), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Add to Watch Later"))
+            }
+
+            if self.youtubePlayer.currentVideo?.videoId == self.video.videoId {
+                Button {
+                    guard !self.youtubePlayer.isWindowFullscreen else { return }
+                    HapticService.toggle()
+                    self.youtubePlayer.exitFullScreenVideo()
+                    if self.youtubePlayer.surfaceLocation == .floating {
+                        self.youtubePlayer.requestPopIn()
+                    } else {
+                        self.youtubePlayer.popOutToWindow()
+                    }
+                } label: {
+                    Image(systemName: self.youtubePlayer.surfaceLocation == .floating ? "pip.exit" : "pip.enter")
+                        .font(.system(size: 13))
+                        .foregroundStyle(self.youtubePlayer.surfaceLocation == .floating ? Self.brandAccent : .primary)
+                        .frame(width: 30, height: 30)
+                        .background(.quaternary.opacity(0.45), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(self.youtubePlayer.isWindowFullscreen)
+                .help(String(localized: "Picture in Picture (⌘P)"))
             }
         }
     }
@@ -384,7 +444,9 @@ struct YouTubeWatchView: View {
     // MARK: - Chapters
 
     private var chaptersSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let chapters = self.viewModel.data.chapters
+
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Chapters", comment: "Video chapters section header")
                 .font(.title3.bold())
 
@@ -396,17 +458,15 @@ struct YouTubeWatchView: View {
                 contentInset: 0
             ) {
                 LazyHStack(alignment: .top, spacing: 10) {
-                    ForEach(self.viewModel.data.chapters) { chapter in
-                        Button {
-                            self.seekToChapter(chapter)
-                        } label: {
-                            ChapterCard(chapter: chapter, isActive: self.isActiveChapter(chapter))
-                        }
-                        .buttonStyle(.interactiveRow)
-                        .accessibilityLabel(
-                            String(localized: "Jump to chapter: \(chapter.title)")
+                    ForEach(Array(chapters.enumerated()), id: \.element.id) { index, chapter in
+                        let nextStartTime = (index + 1 < chapters.count) ? chapters[index + 1].startTime : nil
+                        ChapterCardProgressLeaf(
+                            videoId: self.video.videoId,
+                            chapter: chapter,
+                            nextChapterStartTime: nextStartTime,
+                            isDisabled: !self.canSeekToChapter(chapter),
+                            onSeek: { self.seekToChapter(chapter) }
                         )
-                        .disabled(!self.canSeekToChapter(chapter))
                     }
                 }
                 .padding(.vertical, 2)
@@ -436,27 +496,47 @@ struct YouTubeWatchView: View {
             && !self.youtubePlayer.isShowingAd
     }
 
-    private func isActiveChapter(_ chapter: YouTubeChapter) -> Bool {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else { return false }
-        let currentTime = self.youtubePlayer.progress
-        guard currentTime >= chapter.startTime else { return false }
-        if let endTime = chapter.endTime {
-            return currentTime < endTime
-        }
-        guard let index = self.viewModel.data.chapters.firstIndex(where: { $0.id == chapter.id }) else {
-            return false
-        }
-        let nextIndex = self.viewModel.data.chapters.index(after: index)
-        guard nextIndex < self.viewModel.data.chapters.endIndex else { return true }
-        return currentTime < self.viewModel.data.chapters[nextIndex].startTime
-    }
-
     // MARK: - Related Column
 
     private var relatedColumn: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Related", comment: "Related videos section header")
-                .font(.title3.bold())
+        VStack(alignment: .leading, spacing: 12) {
+            if !self.viewModel.data.chapters.isEmpty {
+                Picker("", selection: self.$watchInspectorTab) {
+                    Text("Related", comment: "Related videos section header")
+                        .tag(WatchInspectorTab.related)
+                    Text("Chapters", comment: "Video chapters section header")
+                        .tag(WatchInspectorTab.chapters)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            } else {
+                Text("Related", comment: "Related videos section header")
+                    .font(.title3.bold())
+            }
+
+            if self.watchInspectorTab == .chapters, !self.viewModel.data.chapters.isEmpty {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(self.viewModel.data.chapters.enumerated()), id: \.element.id) { index, chapter in
+                        let nextStartTime = (index + 1 < self.viewModel.data.chapters.count)
+                            ? self.viewModel.data.chapters[index + 1].startTime
+                            : nil
+                        ChapterCardProgressLeaf(
+                            videoId: self.video.videoId,
+                            chapter: chapter,
+                            nextChapterStartTime: nextStartTime,
+                            isDisabled: !self.canSeekToChapter(chapter),
+                            onSeek: { self.seekToChapter(chapter) }
+                        )
+                    }
+                }
+            } else {
+                self.relatedVideosList
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var relatedVideosList: some View {
 
             switch self.viewModel.loadingState {
             case .idle, .loading:
@@ -473,10 +553,27 @@ struct YouTubeWatchView: View {
                         Spacer(minLength: 0)
                     }
                 }
+                .accessibilityHidden(true)
             case let .error(error):
-                Text(error.message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text(error.message)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button(String(localized: "Retry")) {
+                        let accountScope = self.askAccountScope
+                        Task {
+                            await self.viewModel.load(accountScope: accountScope)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                .padding(12)
+                .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 12, style: .continuous))
             case .loaded, .loadingMore:
                 LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(self.viewModel.data.related) { related in
@@ -487,9 +584,11 @@ struct YouTubeWatchView: View {
                     }
                     if let continuation = self.viewModel.data.relatedContinuation {
                         if self.viewModel.didFailLoadingRelated {
-                            Button("Retry") {
+                            Button(String(localized: "Retry")) {
                                 Task { await self.viewModel.loadMoreRelated() }
                             }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                             .frame(maxWidth: .infinity)
                         } else {
                             ProgressView()
@@ -503,7 +602,6 @@ struct YouTubeWatchView: View {
                 }
             }
         }
-    }
 
     // MARK: - Comments
 
@@ -618,269 +716,4 @@ struct YouTubeWatchView: View {
             }
         }
     }
-}
-
-// MARK: - CommentThread
-
-/// A comment with its action row (like/dislike, replies) and, when
-/// expanded, its indented reply thread.
-private struct CommentThread: View {
-    let comment: YouTubeComment
-    let viewModel: YouTubeWatchViewModel
-    let allowsActions: Bool
-
-    @State private var showsReplies = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CommentRow(
-                comment: self.comment,
-                isLiked: self.viewModel.likedComments.contains(self.comment.id),
-                isDisliked: self.viewModel.dislikedComments.contains(self.comment.id),
-                onLike: {
-                    Task {
-                        await self.viewModel.likeComment(self.comment)
-                    }
-                },
-                onDislike: {
-                    Task {
-                        await self.viewModel.dislikeComment(self.comment)
-                    }
-                },
-                allowsActions: self.allowsActions
-            )
-
-            if self.comment.repliesContinuation != nil {
-                Button {
-                    self.showsReplies.toggle()
-                    if self.showsReplies {
-                        Task {
-                            await self.viewModel.loadReplies(for: self.comment)
-                        }
-                    }
-                } label: {
-                    Label(
-                        self.showsReplies
-                            ? String(localized: "Hide replies")
-                            : String(localized: "View replies"),
-                        systemImage: self.showsReplies ? "chevron.up" : "chevron.down"
-                    )
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 38)
-            }
-
-            if self.showsReplies {
-                if self.viewModel.loadingReplies.contains(self.comment.id) {
-                    ProgressView()
-                        .controlSize(.small)
-                        .padding(.leading, 38)
-                } else if let replies = self.viewModel.repliesByComment[self.comment.id] {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(replies) { reply in
-                            CommentRow(
-                                comment: reply,
-                                isLiked: self.viewModel.likedComments.contains(reply.id),
-                                isDisliked: self.viewModel.dislikedComments.contains(reply.id),
-                                onLike: {
-                                    Task {
-                                        await self.viewModel.likeComment(reply)
-                                    }
-                                },
-                                onDislike: {
-                                    Task {
-                                        await self.viewModel.dislikeComment(reply)
-                                    }
-                                },
-                                allowsActions: self.allowsActions
-                            )
-                        }
-                    }
-                    .padding(.leading, 38)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - CommentRow
-
-/// One comment: avatar, author + time, text, and working like/dislike.
-/// The author (avatar/name) navigates to their channel.
-private struct CommentRow: View {
-    let comment: YouTubeComment
-    let isLiked: Bool
-    let isDisliked: Bool
-    let onLike: () -> Void
-    let onDislike: () -> Void
-    let allowsActions: Bool
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            self.authorLink {
-                self.avatar
-            }
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    self.authorLink {
-                        Text(self.comment.author)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                    }
-
-                    if let publishedText = self.comment.publishedText {
-                        Text(publishedText)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-
-                Text(self.comment.text)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-
-                HStack(spacing: 14) {
-                    Button(action: self.onLike) {
-                        HStack(spacing: 4) {
-                            Image(systemName: self.isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                                .font(.system(size: 11))
-                            if let likeCountText = self.comment.likeCountText, !likeCountText.isEmpty {
-                                Text(likeCountText)
-                                    .font(.system(size: 11))
-                            }
-                        }
-                        .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!self.allowsActions || self.comment.likeAction == nil)
-                    .accessibilityLabel(String(localized: "Like comment"))
-
-                    Button(action: self.onDislike) {
-                        Image(systemName: self.isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                            .font(.system(size: 11))
-                            .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!self.allowsActions || self.comment.dislikeAction == nil)
-                    .accessibilityLabel(String(localized: "Dislike comment"))
-                }
-                .padding(.top, 2)
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// Wraps content in a channel link when the author's channel is known.
-    @ViewBuilder
-    private func authorLink(@ViewBuilder content: () -> some View) -> some View {
-        if let channelId = self.comment.authorChannelId {
-            NavigationLink(value: YouTubeRoute.channel(channelId: channelId)) {
-                content()
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        } else {
-            content()
-        }
-    }
-
-    private var avatar: some View {
-        CachedAsyncImage(
-            url: self.comment.authorAvatarURL,
-            targetSize: CGSize(width: 28, height: 28)
-        ) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
-            Circle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                }
-        }
-        .frame(width: 28, height: 28)
-        .clipShape(.circle)
-    }
-}
-
-// MARK: - ChapterCard
-
-private struct ChapterCard: View {
-    let chapter: YouTubeChapter
-    let isActive: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            self.thumbnail
-                .frame(width: 160, height: 90)
-                .clipShape(.rect(cornerRadius: 8))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(self.chapter.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                Text(self.chapter.timeText ?? Self.formatTime(self.chapter.startTime))
-                    .font(.caption)
-                    .foregroundStyle(self.isActive ? YouTubeWatchView.brandAccent : .secondary)
-            }
-        }
-        .padding(8)
-        .frame(width: 176, alignment: .leading)
-        .background(self.isActive ? YouTubeWatchView.brandAccent.opacity(0.14) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
-        .contentShape(.rect(cornerRadius: 10))
-    }
-
-    private var thumbnail: some View {
-        CachedAsyncImage(
-            url: self.chapter.thumbnailURL,
-            targetSize: CGSize(width: 192, height: 108)
-        ) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
-            Rectangle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: "text.append")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-        }
-    }
-
-    private static func formatTime(_ seconds: TimeInterval) -> String {
-        let totalSeconds = max(0, Int(seconds.rounded(.down)))
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let seconds = totalSeconds % 60
-
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-        }
-        return String(format: "%d:%02d", minutes, seconds)
-    }
-}
-
-// MARK: - AccessibilityID Additions
-
-extension AccessibilityID.YouTubeContent {
-    static let watchSurface = "youtubeContent.watchSurface"
-    static let chaptersSection = "youtubeContent.chaptersSection"
-    static let commentsSection = "youtubeContent.commentsSection"
-    static let commentField = "youtubeContent.commentField"
-    static let commentPostButton = "youtubeContent.commentPostButton"
-    static let subscribeButton = "youtubeContent.subscribeButton"
-    static let watchMoveHere = "youtubeContent.watchMoveHere"
 }

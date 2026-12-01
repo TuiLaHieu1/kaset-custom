@@ -730,10 +730,34 @@ private struct QueueSidePanelHeader: View {
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
-        HStack {
-            Text(String(localized: "Up Next"))
-                .font(.headline)
-                .foregroundStyle(.primary)
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                Button {
+                    withAnimation(AppAnimation.smooth) {
+                        self.playerService.showLyrics = true
+                    }
+                } label: {
+                    Text(String(localized: "Lyrics"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    // Already showing queue
+                } label: {
+                    Text(String(localized: "Up Next"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(.quaternary.opacity(0.65), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(2)
+            .background(.quaternary.opacity(0.35), in: Capsule())
 
             Spacer()
 
@@ -760,15 +784,17 @@ private struct QueueSidePanelHeader: View {
             .accessibilityIdentifier(AccessibilityID.Queue.removeDuplicatesButton)
 
             Button {
-                self.playerService.toggleQueueDisplayMode()
+                self.playerService.showQueue = false
             } label: {
-                Label(String(localized: "Done"), systemImage: "checkmark")
-                    .font(.system(size: 12))
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help(String(localized: "Close side panel"))
-            .accessibilityLabel(String(localized: "Close side panel"))
+            .help(String(localized: "Close"))
+            .accessibilityLabel(String(localized: "Close"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)

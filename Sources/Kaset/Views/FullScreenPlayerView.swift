@@ -15,6 +15,7 @@ struct FullScreenPlayerView: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var seekState = MiniPlayerSeekState()
     @State private var sidePane: SidePane? = .lyrics
 
@@ -79,7 +80,7 @@ struct FullScreenPlayerView: View {
         ZStack {
             Color.black
 
-            if let track = self.playerService.currentTrack {
+            if !self.reduceTransparency, let track = self.playerService.currentTrack {
                 // Primary blurred atmosphere
                 SongThumbnailView(song: track, size: 320, cornerRadius: 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -100,7 +101,9 @@ struct FullScreenPlayerView: View {
 
             Color.black.opacity(0.24)
         }
+        .drawingGroup()
         .ignoresSafeArea()
+        .accessibilityHidden(true)
         .overlay { WindowDragHandle() }
     }
 

@@ -44,19 +44,19 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
                     self.songInfoSection(usesCompactDetails: usesCompactDetails)
                         .frame(
                             width: usesCompactDetails ? Self.compactSongInfoWidth : Self.fullSongInfoWidth,
-                            height: 52
+                            height: 58
                         )
 
                     self.progressSection
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .frame(height: 58)
 
                     self.playbackOptionsSection
-                        .frame(width: 176, height: 52)
+                        .frame(width: 242, height: 58)
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 58)
             .compatGlass(interactive: true, in: .capsule)
             .compatGlassID("playerBar", in: self.playerNamespace)
         }
@@ -117,18 +117,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         HStack(spacing: 8) {
             self.thumbnailView
 
-            if usesCompactDetails {
-                PlayerBarIconButton(
-                    action: self.openFullScreenPlayer,
-                    accessibilityID: AccessibilityID.PlayerBar.nowPlayingButton,
-                    accessibilityLabel: String(localized: "Full Screen Player")
-                ) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 14))
-                }
-                .disabled(self.playerService.currentTrack == nil)
-                .help(String(localized: "Full Screen Player (F)"))
-            } else {
+            if !usesCompactDetails {
                 self.songDetailsView
                     .frame(width: 110, alignment: .leading)
             }
@@ -326,29 +315,28 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     // MARK: - Progress
 
     private var progressSection: some View {
-        ZStack(alignment: .top) {
+        Group {
             if case let .error(message) = playerService.state {
                 self.errorView(message: message)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if self.playerService.isShowingAd {
-                PlayerBarAdIndicator()
-                    .padding(.top, 18)
+                VStack(spacing: 4) {
+                    self.progressActionButtons
+                    PlayerBarAdIndicator()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                PlayerBarTimelineLane(
-                    seekController: self.seekController,
-                    segments: self.progressSegments,
-                    accent: Self.brandAccent
-                )
-                .padding(.top, 18)
-                // Keeps the segment tooltip above the transport buttons; the tooltip
-                // itself is non-hit-testable so the buttons stay clickable.
-                .zIndex(1)
+                VStack(spacing: 3) {
+                    self.progressActionButtons
+                    PlayerBarTimelineLane(
+                        seekController: self.seekController,
+                        segments: self.progressSegments,
+                        accent: Self.brandAccent
+                    )
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-
-            self.progressActionButtons
-                .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Sub-track segments for the seek bar. Depends on duration, never on progress.
@@ -366,25 +354,6 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
             if !segments.isEmpty {
                 PlayerBarMixTracksMenu(seekController: self.seekController, segments: segments)
             }
-
-            PlayerBarIconButton(
-                action: self.showAirPlayPicker,
-                isSelected: self.playerService.isAirPlayConnected,
-                accessibilityID: AccessibilityID.PlayerBar.airplayButton,
-                accessibilityLabel: self.playerService.isAirPlayConnected ? String(localized: "AirPlay Connected") : String(localized: "AirPlay")
-            ) {
-                Image(systemName: "airplayaudio")
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 10, height: 16)
-                    .foregroundStyle(self.playerService.isAirPlayConnected ? Self.brandAccent : .primary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .background {
-                AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            .disabled(self.playerService.currentTrack == nil)
 
             PlayerBarIconButton(
                 action: self.cycleShuffle,
@@ -463,21 +432,6 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
                     .contentTransition(.symbolEffect(.replace))
             }
             .disabled(self.playerService.currentTrack == nil)
-
-            PlayerBarIconButton(
-                action: self.toggleVolumePopover,
-                accessibilityLabel: String(localized: "Volume"),
-                accessibilityValue: "\(Int(self.displayedVolume * 100))%"
-            ) {
-                Image(systemName: self.volumeIcon)
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 10, height: 15)
-                    .foregroundStyle(.primary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
-                self.volumeOverlay
-            }
         }
     }
 
@@ -553,15 +507,55 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     // MARK: - Playback Options
 
     private var playbackOptionsSection: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             self.fullScreenButton
             self.lyricsButton
             self.queueButton
             self.pictureButton
+            self.airPlayButton
+            self.volumeButton
             self.miniPlayerButton
         }
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    }
+
+    private var airPlayButton: some View {
+        PlayerBarIconButton(
+            action: self.showAirPlayPicker,
+            isSelected: self.playerService.isAirPlayConnected,
+            accessibilityID: AccessibilityID.PlayerBar.airplayButton,
+            accessibilityLabel: self.playerService.isAirPlayConnected ? String(localized: "AirPlay Connected") : String(localized: "AirPlay")
+        ) {
+            Image(systemName: "airplayaudio")
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 14, height: 15)
+                .foregroundStyle(self.playerService.isAirPlayConnected ? Self.brandAccent : .primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .background {
+            AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .disabled(self.playerService.currentTrack == nil)
+    }
+
+    private var volumeButton: some View {
+        PlayerBarIconButton(
+            action: self.toggleVolumePopover,
+            accessibilityLabel: String(localized: "Volume"),
+            accessibilityValue: "\(Int(self.displayedVolume * 100))%"
+        ) {
+            Image(systemName: self.volumeIcon)
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 12, height: 15)
+                .foregroundStyle(.primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
+            self.volumeOverlay
+        }
     }
 
     private var fullScreenButton: some View {

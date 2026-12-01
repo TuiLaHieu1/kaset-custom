@@ -13,22 +13,51 @@ import SwiftUI
 struct KasetSidebarRow: View {
     let title: String
     let systemImage: String
+    var thumbnailURL: URL?
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: self.action) {
-            Label {
+            HStack(spacing: 10) {
+                if let thumbnailURL {
+                    CachedAsyncImage(
+                        url: thumbnailURL,
+                        targetSize: CGSize(width: 52, height: 52),
+                        animatesAppearance: false
+                    ) { image in
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    } placeholder: {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(.quaternary)
+                            .overlay {
+                                Image(systemName: self.systemImage)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
+                            }
+                    }
+                    .frame(width: 26, height: 26)
+                    .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(.primary.opacity(0.10), lineWidth: 0.5)
+                    }
+                } else {
+                    Image(systemName: self.systemImage)
+                        .font(.system(size: 13.5, weight: self.isSelected ? .semibold : .regular))
+                        .foregroundStyle(self.isSelected ? PackageResourceLookup.brandAccent : .secondary)
+                        .frame(width: 18, alignment: .center)
+                }
+
                 Text(self.title)
+                    .font(.system(size: 13, weight: self.isSelected ? .semibold : .regular))
                     .lineLimit(1)
-                    .fontWeight(self.isSelected ? .semibold : .regular)
-                    .foregroundStyle(.primary)
-            } icon: {
-                Image(systemName: self.systemImage)
-                    .foregroundStyle(PackageResourceLookup.brandAccent)
+                    .foregroundStyle(self.isSelected ? PackageResourceLookup.brandAccent : .primary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 5)
+            .padding(.vertical, self.thumbnailURL != nil ? 4 : 5)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -41,7 +70,7 @@ struct KasetSidebarRow: View {
     private var selectionBackground: some View {
         if self.isSelected {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.secondary.opacity(0.22))
+                .fill(PackageResourceLookup.brandAccent.opacity(0.13))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
         }

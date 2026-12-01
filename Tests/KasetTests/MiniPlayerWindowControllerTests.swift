@@ -94,8 +94,8 @@ struct MiniPlayerWindowControllerTests {
         let compactMax = MiniPlayerWindowController.maxContentSize(for: .compact)
         let compactDefault = MiniPlayerWindowController.defaultContentSize(for: .compact)
 
-        #expect(compactMin.width == 260)
-        #expect(compactMin.height == 140)
+        #expect(compactMin.width == 290)
+        #expect(compactMin.height == 130)
         #expect(compactMax.width == 500)
         #expect(compactMax.height == 260)
         #expect(compactDefault.width == 320)
@@ -103,14 +103,14 @@ struct MiniPlayerWindowControllerTests {
 
         let expandedMin = MiniPlayerWindowController.minContentSize(for: .expanded)
         let expandedMax = MiniPlayerWindowController.maxContentSize(for: .expanded)
-        #expect(expandedMin.width == 240)
-        #expect(expandedMin.height == 240)
+        #expect(expandedMin.width == 260)
+        #expect(expandedMin.height == 260)
         #expect(expandedMax.width >= 600)
         #expect(expandedMax.height >= 600)
 
         let lyricsMin = MiniPlayerWindowController.minContentSize(for: .lyrics)
         let lyricsMax = MiniPlayerWindowController.maxContentSize(for: .lyrics)
-        #expect(lyricsMin.width == 280)
+        #expect(lyricsMin.width == 290)
         #expect(lyricsMin.height == 350)
         #expect(lyricsMax.width >= 600)
         #expect(lyricsMax.height >= 850)

@@ -9,7 +9,6 @@ struct NavigationDestinationsModifier: ViewModifier {
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
 
-    // swiftlint:disable:next function_body_length
     func body(content: Content) -> some View {
         content
             .navigationDestination(for: Playlist.self) { playlist in
@@ -29,29 +28,6 @@ struct NavigationDestinationsModifier: ViewModifier {
                         )
                         .environment(\.libraryViewModel, self.libraryViewModel)
                     } else {
-                        // Fallback - shouldn't happen
-                        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                            PlaylistDetailView(
-                                playlist: playlist,
-                                viewModel: PlaylistDetailViewModel(
-                                    playlist: playlist,
-                                    client: self.client
-                                )
-                            )
-                            .environment(\.libraryViewModel, self.libraryViewModel)
-                        } else {
-                            SimplePlaylistDetailView(
-                                playlist: playlist,
-                                viewModel: PlaylistDetailViewModel(
-                                    playlist: playlist,
-                                    client: self.client
-                                )
-                            )
-                            .environment(\.libraryViewModel, self.libraryViewModel)
-                        }
-                    }
-                } else {
-                    if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
                         PlaylistDetailView(
                             playlist: playlist,
                             viewModel: PlaylistDetailViewModel(
@@ -60,16 +36,16 @@ struct NavigationDestinationsModifier: ViewModifier {
                             )
                         )
                         .environment(\.libraryViewModel, self.libraryViewModel)
-                    } else {
-                        SimplePlaylistDetailView(
-                            playlist: playlist,
-                            viewModel: PlaylistDetailViewModel(
-                                playlist: playlist,
-                                client: self.client
-                            )
-                        )
-                        .environment(\.libraryViewModel, self.libraryViewModel)
                     }
+                } else {
+                    PlaylistDetailView(
+                        playlist: playlist,
+                        viewModel: PlaylistDetailViewModel(
+                            playlist: playlist,
+                            client: self.client
+                        )
+                    )
+                    .environment(\.libraryViewModel, self.libraryViewModel)
                 }
             }
             .navigationDestination(for: MoodCategory.self) { (category: MoodCategory) in

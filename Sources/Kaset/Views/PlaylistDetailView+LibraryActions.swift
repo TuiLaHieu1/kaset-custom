@@ -24,7 +24,6 @@ struct PlaylistDetailLibraryMutationActivity {
     }
 }
 
-@available(macOS 26.0, *)
 extension PlaylistDetailView {
     func toggleLibrary(_ detail: PlaylistDetail) {
         guard detail.supportsLibraryToggle else { return }

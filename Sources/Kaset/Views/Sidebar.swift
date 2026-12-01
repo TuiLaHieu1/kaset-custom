@@ -21,20 +21,15 @@ struct Sidebar: View {
 
     var body: some View {
         List {
-            // Main navigation
+            // Bento primary navigation (Home + Explore + Search trigger)
             Section {
-                self.navigationRow(.search)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.searchItem)
-
-                self.navigationRow(.home)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.homeItem)
+                self.bentoNavigationGrid
+                    .listRowInsets(EdgeInsets(top: 2, leading: 2, bottom: 4, trailing: 2))
+                    .listRowBackground(Color.clear)
             }
 
             // Discover section
             Section(String(localized: "Discover")) {
-                self.navigationRow(.explore)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.exploreItem)
-
                 self.navigationRow(.charts)
                     .accessibilityIdentifier(AccessibilityID.Sidebar.chartsItem)
 
@@ -80,11 +75,50 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.Sidebar.container)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SourceToggleView()
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 6)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Source toggle + profile section at bottom (shared with YouTubeSidebar)
             SidebarFooterView()
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
+        .navigationSplitViewColumnWidth(min: 220, ideal: 244, max: 300)
+    }
+
+    private var bentoNavigationGrid: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                KasetSidebarBentoTile(
+                    title: NavigationItem.home.displayName,
+                    systemImage: NavigationItem.home.icon,
+                    isSelected: self.currentSidebarSelection == .navigation(.home)
+                ) {
+                    self.selectNavigationItem(.home)
+                }
+                .accessibilityIdentifier(AccessibilityID.Sidebar.homeItem)
+
+                KasetSidebarBentoTile(
+                    title: NavigationItem.explore.displayName,
+                    systemImage: NavigationItem.explore.icon,
+                    isSelected: self.currentSidebarSelection == .navigation(.explore)
+                ) {
+                    self.selectNavigationItem(.explore)
+                }
+                .accessibilityIdentifier(AccessibilityID.Sidebar.exploreItem)
+            }
+
+            KasetSidebarBentoTile(
+                title: NavigationItem.search.displayName,
+                systemImage: NavigationItem.search.icon,
+                isSelected: self.currentSidebarSelection == .navigation(.search),
+                layout: .horizontal
+            ) {
+                self.selectNavigationItem(.search)
+            }
+            .accessibilityIdentifier(AccessibilityID.Sidebar.searchItem)
+        }
     }
 
     private var hasPersonalAccount: Bool {
@@ -204,6 +238,7 @@ struct Sidebar: View {
         KasetSidebarRow(
             title: item.title,
             systemImage: item.systemImage,
+            thumbnailURL: item.thumbnailURL,
             isSelected: self.currentSidebarSelection == .pinned(item)
         ) {
             self.selectPinnedItem(item)

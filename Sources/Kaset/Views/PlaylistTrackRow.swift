@@ -8,7 +8,6 @@ import SwiftUI
 /// title, artist links or subtitle, like button, and duration.
 /// Artist names are rendered as clickable navigation links when they have
 /// navigable IDs; non-navigable artists fall back to plain text.
-@available(macOS 26.0, *)
 struct PlaylistTrackRow<Menu: View>: View {
     let track: Song
     let index: Int
@@ -41,7 +40,8 @@ struct PlaylistTrackRow<Menu: View>: View {
                     NowPlayingIndicator(isPlaying: self.playerService.isPlaying, size: 14)
                 } else {
                     Text("\(self.index + 1)")
-                        .font(.system(size: 14))
+                        .font(.system(size: 14, weight: .regular))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
@@ -55,15 +55,19 @@ struct PlaylistTrackRow<Menu: View>: View {
                     Rectangle().fill(.quaternary)
                 }
                 .frame(width: 40, height: 40)
-                .clipShape(.rect(cornerRadius: 4))
+                .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(.primary.opacity(0.10), lineWidth: 0.75)
+                }
                 .allowsHitTesting(false)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(self.track.title)
-                        .font(.system(size: 14))
-                        .foregroundStyle(isCurrent ? .red : .primary)
+                        .font(.system(size: 14, weight: isCurrent ? .semibold : .medium))
+                        .foregroundStyle(isCurrent ? PackageResourceLookup.brandAccent : .primary)
                         .lineLimit(1)
                         .accessibilityHidden(true)
                     if self.track.isExplicit == true {
@@ -97,6 +101,7 @@ struct PlaylistTrackRow<Menu: View>: View {
 
             Text(self.track.durationDisplay)
                 .font(.system(size: 12))
+                .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 45, alignment: .trailing)
                 .allowsHitTesting(false)
@@ -107,17 +112,20 @@ struct PlaylistTrackRow<Menu: View>: View {
     }
 
     private var playbackButton: some View {
-        Button(action: self.onPlay) {
+        let isCurrent = self.playerService.currentTrack?.videoId == self.track.videoId
+
+        return Button(action: self.onPlay) {
             Color.clear
                 .contentShape(Rectangle())
         }
         // The row's own `.onHover` drives the highlight: a second hover tracker per row
         // is enough to push long playlists past the frame budget while scrolling.
         // Unplayable rows never highlight, since their button is disabled.
-        .buttonStyle(.interactiveRow(cornerRadius: 6, isHovered: self.isHovered && self.track.isPlayable))
+        .buttonStyle(.interactiveRow(cornerRadius: 8, isHovered: self.isHovered && self.track.isPlayable))
         .disabled(!self.track.isPlayable)
         .accessibilityLabel(Text(verbatim: self.playbackAccessibilityLabel))
         .accessibilityHint(Text(String(localized: "Play")))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
     private var playbackAccessibilityLabel: String {

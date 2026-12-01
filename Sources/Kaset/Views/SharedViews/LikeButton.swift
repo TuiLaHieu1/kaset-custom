@@ -38,8 +38,8 @@ struct LikeButton: View {
             } label: {
                 Image(systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
                     .font(.system(size: 13))
-                    .foregroundStyle(isLiked ? .red : .secondary)
-                    .frame(width: 22, height: 22)
+                    .foregroundStyle(isLiked ? PackageResourceLookup.brandAccent : .secondary)
+                    .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
             .modifier(LikeButtonStyleModifier(isNestedInButton: self.isNestedInButton))
@@ -59,7 +59,7 @@ struct LikeButton: View {
             )
         } else {
             Color.clear
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 24)
                 .accessibilityHidden(true)
         }
     }

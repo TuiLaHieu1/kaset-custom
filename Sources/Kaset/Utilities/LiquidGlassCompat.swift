@@ -49,6 +49,8 @@ extension View {
 
 private struct CompatGlassModifier<S: Shape>: ViewModifier {
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
 
     let interactive: Bool
     var tint: Color?
@@ -60,12 +62,30 @@ private struct CompatGlassModifier<S: Shape>: ViewModifier {
             content
         } else if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
             content.glassEffect(self.glass, in: self.shape)
+        } else if self.reduceTransparency {
+            content
+                .background(self.colorScheme == .dark ? Color(nsColor: .windowBackgroundColor) : Color.white, in: self.shape)
+                .overlay(
+                    self.shape
+                        .stroke(self.colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.10), lineWidth: 1)
+                )
         } else if let tint {
             content
                 .background(tint.opacity(0.55), in: self.shape)
                 .background(.ultraThinMaterial, in: self.shape)
+                .overlay(
+                    self.shape
+                        .stroke(self.colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.40), lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(self.colorScheme == .dark ? 0.28 : 0.10), radius: 14, x: 0, y: 5)
         } else {
-            content.background(.ultraThinMaterial, in: self.shape)
+            content
+                .background(.ultraThinMaterial, in: self.shape)
+                .overlay(
+                    self.shape
+                        .stroke(self.colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.40), lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(self.colorScheme == .dark ? 0.28 : 0.10), radius: 14, x: 0, y: 5)
         }
     }
 

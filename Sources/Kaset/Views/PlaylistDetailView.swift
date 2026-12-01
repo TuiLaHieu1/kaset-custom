@@ -5,7 +5,6 @@ import SwiftUI
 // MARK: - PlaylistDetailView
 
 /// Detail view for a playlist showing its tracks.
-@available(macOS 26.0, *)
 struct PlaylistDetailView: View {
     let playlist: Playlist
     @State var viewModel: PlaylistDetailViewModel
@@ -20,14 +19,42 @@ struct PlaylistDetailView: View {
     @State var showRefineSheet: Bool = false
     /// Whether an add/remove Library request is currently in flight.
     @State var libraryMutationActivity = PlaylistDetailLibraryMutationActivity()
-    /// AI-generated playlist changes.
-    @State private var playlistChanges: PlaylistChanges?
-    /// Partial playlist changes during streaming.
-    @State private var partialChanges: PlaylistChanges.PartiallyGenerated?
+    /// Type-erased storage for AI-generated playlist changes (macOS 26+).
+    @State private var playlistChangesStorage: Any?
+    /// Type-erased storage for partial playlist changes during streaming (macOS 26+).
+    @State private var partialChangesStorage: Any?
     /// Whether AI is processing the refine request.
     @State private var isRefining: Bool = false
     /// Error message from refine operation.
     @State private var refineError: String?
+
+    @available(macOS 26.0, *)
+    private var playlistChanges: PlaylistChanges? {
+        get { self.playlistChangesStorage as? PlaylistChanges }
+        nonmutating set { self.playlistChangesStorage = newValue }
+    }
+
+    @available(macOS 26.0, *)
+    private var partialChanges: PlaylistChanges.PartiallyGenerated? {
+        get { self.partialChangesStorage as? PlaylistChanges.PartiallyGenerated }
+        nonmutating set { self.partialChangesStorage = newValue }
+    }
+
+    @available(macOS 26.0, *)
+    private var playlistChangesBinding: Binding<PlaylistChanges?> {
+        Binding(
+            get: { self.playlistChanges },
+            set: { self.playlistChanges = $0 }
+        )
+    }
+
+    @available(macOS 26.0, *)
+    private var partialChangesBinding: Binding<PlaylistChanges.PartiallyGenerated?> {
+        Binding(
+            get: { self.partialChanges },
+            set: { self.partialChanges = $0 }
+        )
+    }
     /// Computed property to check if playlist is in library.
     var isInLibrary: Bool {
         if self.playlist.isAlbum {
@@ -109,12 +136,12 @@ struct PlaylistDetailView: View {
             }
         }
         .sheet(isPresented: self.$showRefineSheet) {
-            if let detail = viewModel.playlistDetail {
+            if #available(macOS 26.0, *), let detail = self.viewModel.playlistDetail {
                 RefinePlaylistSheet(
                     tracks: detail.tracks,
                     isProcessing: self.$isRefining,
-                    changes: self.$playlistChanges,
-                    partialChanges: self.$partialChanges,
+                    changes: self.playlistChangesBinding,
+                    partialChanges: self.partialChangesBinding,
                     errorMessage: self.$refineError,
                     onRefine: { prompt in
                         await self.refinePlaylist(tracks: detail.tracks, prompt: prompt)
@@ -169,9 +196,9 @@ struct PlaylistDetailView: View {
     }
 
     private func headerView(_ detail: PlaylistDetail) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 24) {
             // Thumbnail
-            CachedAsyncImage(url: detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 180, height: 180)) { image in
+            CachedAsyncImage(url: detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 196, height: 196)) { image in
                 image
                     .resizable()
                     .scaledToFill()
@@ -186,28 +213,36 @@ struct PlaylistDetailView: View {
             }
             // No `.fadeIn`: the header lives in the lazy stack, so it would replay on
             // every scroll back to the top. CachedAsyncImage already fades in a fresh load.
-            .frame(width: 180, height: 180)
-            .clipShape(.rect(cornerRadius: 8))
+            .frame(width: 196, height: 196)
+            .clipShape(.rect(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(.primary.opacity(0.12), lineWidth: 0.75)
+            }
+            .shadow(color: .black.opacity(0.28), radius: 20, x: 0, y: 10)
+            .accessibilityHidden(true)
 
             // Info
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(self.contentKindText(for: detail))
-                    .font(.subheadline)
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(0.8)
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
 
                 Text(detail.title)
-                    .font(.title)
-                    .fontWeight(.bold)
+                    .font(.system(size: 28, weight: .bold))
+                    .tracking(-0.4)
+                    .lineLimit(2)
 
                 self.headerAuthorView(detail)
 
                 Text(self.metadataText(for: detail))
-                    .font(.subheadline)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                    .padding(.top, 2)
 
-                Spacer(minLength: 24)
+                Spacer(minLength: 20)
 
                 self.headerButtons(detail)
             }
@@ -520,6 +555,7 @@ struct PlaylistDetailView: View {
         )
     }
 
+    @available(macOS 26.0, *)
     private func refinePlaylist(tracks: [Song], prompt: String) async {
         self.isRefining = true
         self.refineError = nil
@@ -649,7 +685,6 @@ private struct HeaderArtistLinkLabel: View {
     }
 }
 
-@available(macOS 26.0, *)
 #Preview {
     let playlist = Playlist(
         id: "test",

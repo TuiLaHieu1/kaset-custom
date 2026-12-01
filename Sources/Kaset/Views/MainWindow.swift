@@ -593,9 +593,13 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             }
             .id(self.contentResetID)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .disabled(self.isShowingFullScreen || self.isCommandBarPresented)
+            .accessibilityHidden(self.isShowingFullScreen || self.isCommandBarPresented)
 
             // Right sidebar overlay - either lyrics or queue (mutually exclusive)
             self.rightSidebarOverlay(client: self.client)
+                .disabled(self.isShowingFullScreen || self.isCommandBarPresented)
+                .accessibilityHidden(self.isShowingFullScreen || self.isCommandBarPresented)
 
             if self.playerService.showFullScreenPlayer, self.settings.appSource == .music {
                 FullScreenPlayerView()
@@ -653,7 +657,8 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
     /// Right sidebar overlay showing either lyrics or queue as glass panels (mutually exclusive).
     @ViewBuilder
     private func rightSidebarOverlay(client: any YTMusicClientProtocol) -> some View {
-        let showRightSidebar = self.playerService.showLyrics || self.playerService.showQueue
+        let showRightSidebar = self.settings.appSource == .music
+            && (self.playerService.showLyrics || self.playerService.showQueue)
 
         if showRightSidebar {
             VStack {
@@ -662,9 +667,9 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 Group {
                     if self.playerService.showLyrics {
                         if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                            LyricsView(client: client)
+                            LyricsView(client: client, preferredWidth: 320)
                         } else {
-                            SimpleLyricsView(client: client)
+                            SimpleLyricsView(client: client, preferredWidth: 320)
                         }
                     } else if self.playerService.showQueue {
                         if self.playerService.queueDisplayMode == .sidepanel {
@@ -676,7 +681,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 }
                 .frame(maxHeight: .infinity)
                 .padding(.top, 12)
-                .padding(.bottom, 76) // Space for PlayerBar
+                .padding(.bottom, 82) // Space for 58pt PlayerBar
                 .transition(.move(edge: .trailing).combined(with: .opacity))
 
                 Spacer()
@@ -755,16 +760,9 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                     self.signInRequiredView(for: item)
                 } else if let vm = likedMusicViewModel {
                     NavigationStack(path: self.$likedMusicNavigationPath) {
-                        Group {
-                            if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                                PlaylistDetailView(playlist: LikedMusicPlaylist.playlist, viewModel: vm)
-                                    .environment(\.libraryViewModel, self.libraryViewModel)
-                            } else {
-                                SimplePlaylistDetailView(playlist: LikedMusicPlaylist.playlist, viewModel: vm)
-                                    .environment(\.libraryViewModel, self.libraryViewModel)
-                            }
-                        }
-                        .navigationDestinations(client: self.client)
+                        PlaylistDetailView(playlist: LikedMusicPlaylist.playlist, viewModel: vm)
+                            .environment(\.libraryViewModel, self.libraryViewModel)
+                            .navigationDestinations(client: self.client)
                     }
                     .playerBarMusicNavigation(path: self.$likedMusicNavigationPath)
                     .popsNavigationStackOnSidebarReselect(
@@ -813,27 +811,14 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             set: { self.pinnedNavigationPaths[item.contentId] = $0 }
         )
         return NavigationStack(path: path) {
-            Group {
-                if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                    PlaylistDetailView(
-                        playlist: item.playlistRoute,
-                        viewModel: PlaylistDetailViewModel(
-                            playlist: item.playlistRoute,
-                            client: client
-                        )
-                    )
-                    .environment(\.libraryViewModel, self.libraryViewModel)
-                } else {
-                    SimplePlaylistDetailView(
-                        playlist: item.playlistRoute,
-                        viewModel: PlaylistDetailViewModel(
-                            playlist: item.playlistRoute,
-                            client: client
-                        )
-                    )
-                    .environment(\.libraryViewModel, self.libraryViewModel)
-                }
-            }
+            PlaylistDetailView(
+                playlist: item.playlistRoute,
+                viewModel: PlaylistDetailViewModel(
+                    playlist: item.playlistRoute,
+                    client: client
+                )
+            )
+            .environment(\.libraryViewModel, self.libraryViewModel)
             .id(item.contentId)
             .navigationDestinations(client: client)
         }

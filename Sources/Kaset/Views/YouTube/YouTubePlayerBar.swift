@@ -67,21 +67,21 @@ struct YouTubePlayerBar: View {
                                 width: usesCompactDetails
                                     ? Self.compactVideoDetailsWidth
                                     : Self.fullVideoDetailsWidth,
-                                height: 52
+                                height: 58
                             )
                     }
 
                     self.youtubeProgressSection
                         .padding(.leading, hidesDetails ? Self.hiddenDetailsLeadingInset : 0)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .frame(height: 58)
 
                     self.youtubeOptionsSection(isCompact: isCompactDetached)
-                        .frame(width: optionsWidth, height: 52)
+                        .frame(width: optionsWidth, height: 58)
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 58)
             .compatGlass(interactive: true, in: .capsule)
             .compatGlassID("youtubePlayerBar", in: self.playerNamespace)
         }
@@ -289,7 +289,9 @@ struct YouTubePlayerBar: View {
     }
 
     private var youtubeProgressSection: some View {
-        ZStack(alignment: .top) {
+        VStack(spacing: 3) {
+            self.youtubeTransportControls
+
             Group {
                 if self.youtubePlayer.isShowingAd {
                     PlayerBarAdIndicator()
@@ -304,13 +306,6 @@ struct YouTubePlayerBar: View {
                     )
                 }
             }
-            .padding(.top, 18)
-            // Match the music player's segmented lane layering so chapter tooltips stay above
-            // transport controls without intercepting their clicks.
-            .zIndex(1)
-
-            self.youtubeTransportControls
-                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

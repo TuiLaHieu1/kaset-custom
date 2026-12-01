@@ -7,6 +7,7 @@ import SwiftUI
 /// playback controls on hover and responsive keyboard shortcut navigation.
 struct YouTubeFullScreenPlayerView: View {
     @Environment(YouTubePlayerService.self) private var youtubePlayer
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
 
     @State private var isHovering = false
     @State private var isVolumeOverlayPresented = false
@@ -31,45 +32,44 @@ struct YouTubeFullScreenPlayerView: View {
                     .animation(.easeInOut(duration: 0.3), value: self.youtubePlayer.isPlaybackLoading)
             }
 
-            // Top exit button and bottom player controls
-            if self.showsControls {
-                VStack(spacing: 0) {
-                    HStack {
-                        Button(action: self.exitFullScreen) {
-                            Image(systemName: "arrow.down.right.and.arrow.up.left")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .frame(width: 32, height: 32)
-                                .background(Color.white.opacity(0.15))
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help(String(localized: "Exit Full Screen (Esc / F)"))
-                        .accessibilityLabel(String(localized: "Exit Full Screen"))
-                        .padding(.leading, 24)
-                        .padding(.top, 20)
-
-                        Spacer()
+            // Top exit button and bottom player controls (kept in hierarchy for VoiceOver & keyboard users)
+            VStack(spacing: 0) {
+                HStack {
+                    Button(action: self.exitFullScreen) {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.90))
+                            .frame(width: 34, height: 34)
+                            .compatGlass(interactive: true, in: Circle())
+                            .contentShape(Circle())
                     }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "Exit Full Screen (Esc / F)"))
+                    .accessibilityLabel(String(localized: "Exit Full Screen"))
+                    .padding(.leading, 24)
+                    .padding(.top, 20)
 
                     Spacer()
-
-                    // Bottom player bar with all playback controls
-                    YouTubePlayerBar(
-                        isDetachedWindow: false,
-                        onVolumeOverlayChange: { isPresented in
-                            self.isVolumeOverlayPresented = isPresented
-                            if isPresented {
-                                self.cancelHideTimer()
-                            } else {
-                                self.resetHideTimer()
-                            }
-                        }
-                    )
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                .transition(.opacity)
+
+                Spacer()
+
+                // Bottom player bar with all playback controls
+                YouTubePlayerBar(
+                    isDetachedWindow: false,
+                    onVolumeOverlayChange: { isPresented in
+                        self.isVolumeOverlayPresented = isPresented
+                        if isPresented {
+                            self.cancelHideTimer()
+                        } else {
+                            self.resetHideTimer()
+                        }
+                    }
+                )
             }
+            .opacity(self.showsControls ? 1 : 0)
+            .allowsHitTesting(self.showsControls)
+            .animation(.easeInOut(duration: 0.2), value: self.showsControls)
 
             // Global key event monitor guaranteeing responsive shortcuts
             YouTubeFullScreenKeyMonitor(onKey: self.handleKeyEvent)
@@ -97,7 +97,7 @@ struct YouTubeFullScreenPlayerView: View {
     }
 
     private var showsControls: Bool {
-        self.isHovering || self.isVolumeOverlayPresented
+        self.isHovering || self.isVolumeOverlayPresented || self.isVoiceOverEnabled
     }
 
     private func handleHover(_ hovering: Bool) {

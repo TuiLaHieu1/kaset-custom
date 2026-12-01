@@ -75,8 +75,8 @@ struct HomeView: View {
                 }
 
                 // API sections
-                ForEach(self.viewModel.sections) { section in
-                    self.sectionView(section)
+                ForEach(Array(self.viewModel.sections.enumerated()), id: \.element.id) { index, section in
+                    self.sectionView(section, isFirstSection: index == 0)
                         .task {
                             await self.prefetchImagesAsync(for: section)
                         }
@@ -110,27 +110,73 @@ struct HomeView: View {
         }
     }
 
-    private func sectionView(_ section: HomeSection) -> some View {
-        HomeItemShelfSection(
-            accessibilityLabel: section.title,
-            items: section.items,
-            isChart: section.isChart,
-            contentInset: DetailContentLayout.horizontalInset,
-            action: { item, index in
-                self.playItem(item, in: section, at: index)
-            },
-            playlistPlayAction: { item in
-                self.playlistPlayAction(for: item)
-            },
-            header: {
-                Text(section.title)
-                    .font(.title2)
-                    .fontWeight(.semibold)
-            },
-            contextMenu: { item, index in
-                self.contextMenuItems(for: item, in: section, at: index)
+    @ViewBuilder
+    private func sectionView(_ section: HomeSection, isFirstSection: Bool) -> some View {
+        if isFirstSection, self.isSongOnlyQuickPicksSection(section) {
+            self.quickPicksBentoSection(section)
+        } else {
+            HomeItemShelfSection(
+                accessibilityLabel: section.title,
+                items: section.items,
+                isChart: section.isChart,
+                contentInset: DetailContentLayout.horizontalInset,
+                action: { item, index in
+                    self.playItem(item, in: section, at: index)
+                },
+                playlistPlayAction: { item in
+                    self.playlistPlayAction(for: item)
+                },
+                header: {
+                    Text(section.title)
+                        .font(.title2)
+                        .fontWeight(.semibold)
+                },
+                contextMenu: { item, index in
+                    self.contextMenuItems(for: item, in: section, at: index)
+                }
+            )
+        }
+    }
+
+    private func isSongOnlyQuickPicksSection(_ section: HomeSection) -> Bool {
+        !section.isChart
+            && section.items.count >= 4
+            && section.items.prefix(6).allSatisfy {
+                if case .song = $0 { return true }
+                return false
             }
-        )
+    }
+
+    private func quickPicksBentoSection(_ section: HomeSection) -> some View {
+        let songs = Array(section.items.prefix(8).enumerated())
+        let columns = [
+            GridItem(.flexible(), spacing: 10),
+            GridItem(.flexible(), spacing: 10),
+        ]
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(section.title)
+                .font(.title2)
+                .fontWeight(.semibold)
+                .padding(.horizontal, DetailContentLayout.horizontalInset)
+
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(songs, id: \.element.id) { index, item in
+                    if case let .song(song) = item {
+                        QuickPickBentoRow(
+                            song: song,
+                            allowsLike: self.authService.hasPersonalAccount
+                        ) {
+                            self.playItem(item, in: section, at: index)
+                        }
+                        .contextMenu {
+                            self.contextMenuItems(for: item, in: section, at: index)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, DetailContentLayout.horizontalInset)
+        }
     }
 
     // MARK: - Context Menu
@@ -206,6 +252,88 @@ struct HomeView: View {
             // Navigate to artist detail
             self.navigationPath.append(artist)
         }
+    }
+}
+
+// MARK: - QuickPickBentoRow
+
+private struct QuickPickBentoRow: View {
+    let song: Song
+    let allowsLike: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(PlayerService.self) private var playerService
+    @State private var isHovering = false
+
+    private var isCurrent: Bool {
+        self.playerService.currentTrack?.videoId == self.song.videoId
+    }
+
+    var body: some View {
+        Button(action: self.action) {
+            HStack(spacing: 10) {
+                SongThumbnailView(song: self.song, size: 44, cornerRadius: 7)
+                    .overlay {
+                        if self.isHovering {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(.black.opacity(0.45))
+                                .overlay {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(.white)
+                                }
+                        }
+                    }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(self.song.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(self.isCurrent ? PackageResourceLookup.brandAccent : .primary)
+                        .lineLimit(1)
+
+                    Text(self.song.artistsDisplay)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                LikeButton(
+                    song: self.song,
+                    isRowHovered: self.isHovering,
+                    allowsActions: self.allowsLike,
+                    isNestedInButton: true
+                )
+            }
+            .padding(8)
+            .background(self.rowBackground, in: .rect(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        self.isCurrent
+                            ? PackageResourceLookup.brandAccent.opacity(0.32)
+                            : .primary.opacity(0.06),
+                        lineWidth: 0.75
+                    )
+            }
+            .contentShape(.rect(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
+            self.isHovering = hovering
+        }
+    }
+
+    private var rowBackground: Color {
+        if self.isCurrent {
+            return PackageResourceLookup.brandAccent.opacity(0.11)
+        }
+        if self.isHovering {
+            return self.colorScheme == .dark ? .white.opacity(0.08) : .black.opacity(0.05)
+        }
+        return self.colorScheme == .dark ? .white.opacity(0.04) : .black.opacity(0.025)
     }
 }
 

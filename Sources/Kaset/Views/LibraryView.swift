@@ -85,48 +85,7 @@ struct LibraryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .localizedNavigationTitle("Library")
-            .navigationDestination(for: Playlist.self) { playlist in
-                if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                    PlaylistDetailView(
-                        playlist: playlist,
-                        viewModel: PlaylistDetailViewModel(
-                            playlist: playlist,
-                            client: self.viewModel.client
-                        )
-                    )
-                    .environment(\.libraryViewModel, self.viewModel)
-                } else {
-                    SimplePlaylistDetailView(
-                        playlist: playlist,
-                        viewModel: PlaylistDetailViewModel(
-                            playlist: playlist,
-                            client: self.viewModel.client
-                        )
-                    )
-                    .environment(\.libraryViewModel, self.viewModel)
-                }
-            }
-            .navigationDestination(for: Artist.self) { artist in
-                ArtistDetailView(
-                    artist: artist,
-                    viewModel: ArtistDetailViewModel(
-                        artist: artist,
-                        client: self.viewModel.client,
-                        libraryViewModel: self.viewModel
-                    )
-                )
-            }
-            .navigationDestination(for: TopSongsDestination.self) { destination in
-                TopSongsView(
-                    viewModel: TopSongsViewModel(
-                        destination: destination,
-                        client: self.viewModel.client
-                    )
-                )
-            }
-            .navigationDestination(for: PodcastShow.self) { show in
-                PodcastShowView(show: show, client: self.viewModel.client)
-            }
+            .navigationDestinations(client: self.viewModel.client)
             .playerBarMusicNavigation(path: self.$navigationPath)
         }
         .playerBarMusicNavigation(path: self.$navigationPath)
@@ -170,11 +129,16 @@ struct LibraryView: View {
     }
 
     private var filterChips: some View {
-        HStack(spacing: 8) {
-            ForEach(LibraryFilter.allCases) { filter in
-                self.filterChip(filter)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(LibraryFilter.allCases) { filter in
+                    self.filterChip(filter)
+                }
             }
-            Spacer()
+        }
+        .padding(.bottom, 4)
+        .overlay(alignment: .bottom) {
+            Divider().opacity(0.35)
         }
     }
 
@@ -182,17 +146,17 @@ struct LibraryView: View {
         let isSelected = self.selectedFilter == filter
 
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(.easeInOut(duration: 0.18)) {
                 self.selectedFilter = filter
             }
         } label: {
             Text(filter.displayName)
-                .font(.system(size: 13, weight: .medium))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
                 .background {
                     Capsule()
-                        .fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.15))
+                        .fill(isSelected ? PackageResourceLookup.brandAccent : Color.secondary.opacity(0.12))
                 }
                 .foregroundStyle(isSelected ? .white : .primary)
         }

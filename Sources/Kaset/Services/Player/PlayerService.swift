@@ -150,7 +150,7 @@ final class PlayerService: NSObject, PlayerServiceProtocol {
 
     /// Explicit native playback clock mirror used by restoration/history transitions.
     /// Synced-lyrics rendering uses `currentLyricsDisplayTimeMs` instead.
-    var currentTimeMs = 0
+    @ObservationIgnored var currentTimeMs = 0
 
     /// Current synced-lyrics line index, updated only when the displayed lyric line changes.
     var currentLyricsLineIndex: Int?

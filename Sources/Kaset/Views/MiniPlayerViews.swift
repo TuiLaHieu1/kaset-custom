@@ -76,9 +76,9 @@ struct PersistentPlayerView: NSViewRepresentable {
 
 struct MiniPlayerWindow: View {
     private enum Layout {
-        static let chromeTopInset: CGFloat = 12
+        static let chromeTopInset: CGFloat = 10
         static let trafficLightSize: CGFloat = 13
-        static let contentChromeGap: CGFloat = 20
+        static let contentChromeGap: CGFloat = 8
         static let headerTopInset = Self.chromeTopInset + Self.trafficLightSize + Self.contentChromeGap
     }
 
@@ -242,7 +242,10 @@ struct MiniPlayerWindow: View {
         ZStack(alignment: .bottom) {
             self.fullFrameArtwork
                 .overlay { WindowDragHandle() }
-            self.squareArtworkTopBackdrop
+            if self.isHovering {
+                self.squareArtworkTopBackdrop
+                    .transition(.opacity)
+            }
 
             self.hoverOnly {
                 self.squareArtworkControlBackdrop
@@ -731,7 +734,7 @@ struct MiniPlayerWindow: View {
 
     private var queuePane: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
+            LazyVStack(alignment: .leading, spacing: 6) {
                 if self.playerService.queue.isEmpty {
                     ContentUnavailableView(
                         String(localized: "No Queue"),
@@ -741,33 +744,11 @@ struct MiniPlayerWindow: View {
                     .foregroundStyle(.white.opacity(0.76))
                     .frame(maxWidth: .infinity, minHeight: 210)
                 } else {
+                    let activeIndex = self.playerService.activePlaybackQueueIndex
                     ForEach(Array(self.playerService.queueEntries.enumerated()), id: \.element.id) { index, entry in
                         let song = entry.song
-                        HStack(spacing: 7) {
-                            SongThumbnailView(song: song, size: 21, cornerRadius: 4)
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 4) {
-                                    Text(song.title)
-                                        .font(.system(size: 9, weight: index == self.playerService.activePlaybackQueueIndex ? .semibold : .regular))
-                                        .lineLimit(1)
-                                    if entry.source == .suggested {
-                                        Image(systemName: "sparkles")
-                                            .font(.system(size: 8, weight: .semibold))
-                                            .foregroundStyle(PackageResourceLookup.brandAccent)
-                                            .accessibilityLabel(Text(String(localized: "Suggested")))
-                                    }
-                                }
-                                Text(song.artistsDisplay)
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.white.opacity(0.58))
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                        }
-                        .foregroundStyle(.white.opacity(0.88))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(index == self.playerService.activePlaybackQueueIndex ? Color.white.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 10))
+                        let isCurrent = (index == activeIndex)
+                        self.queueRow(song: song, entry: entry, isCurrent: isCurrent)
                     }
                 }
             }
@@ -776,8 +757,45 @@ struct MiniPlayerWindow: View {
         .background(.white.opacity(0.07), in: .rect(cornerRadius: 12))
     }
 
+    private func queueRow(song: Song, entry: QueueEntry, isCurrent: Bool) -> some View {
+        Button {
+            HapticService.playback()
+            Task { @MainActor in
+                await self.playerService.playFromQueue(entryID: entry.id)
+            }
+        } label: {
+            HStack(spacing: 9) {
+                SongThumbnailView(song: song, size: 34, cornerRadius: 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(song.title)
+                            .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
+                            .foregroundStyle(isCurrent ? PackageResourceLookup.brandAccent : .white)
+                            .lineLimit(1)
+                        if entry.source == .suggested {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(PackageResourceLookup.brandAccent)
+                                .accessibilityLabel(Text(String(localized: "Suggested")))
+                        }
+                    }
+                    Text(song.artistsDisplay)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .lineLimit(1)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(isCurrent ? Color.white.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private var showsCommandPill: Bool {
-        self.isHovering || self.playerService.miniPlayerPanel == .expanded
+        self.isHovering
     }
 
     private var panelToggleIcon: String {

@@ -60,6 +60,15 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
         }
     }
 
+    var thumbnailURL: URL? {
+        switch self.itemType {
+        case let .album(album):
+            album.thumbnailURL
+        case let .playlist(playlist):
+            playlist.thumbnailURL
+        }
+    }
+
     var playlistRoute: Playlist {
         switch self.itemType {
         case let .album(album):

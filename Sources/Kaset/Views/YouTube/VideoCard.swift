@@ -93,7 +93,11 @@ struct VideoThumbnailView: View {
                 self.watchedProgressBar(percent: percent)
             }
         }
-        .clipShape(.rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(.primary.opacity(0.08), lineWidth: 0.75)
+        }
         .overlay(alignment: .bottomTrailing) {
             self.badge
         }
@@ -111,7 +115,7 @@ struct VideoThumbnailView: View {
             Rectangle()
                 .fill(.white.opacity(0.3))
             Rectangle()
-                .fill(.red)
+                .fill(PackageResourceLookup.brandAccent)
                 .scaleEffect(x: fraction, anchor: .leading)
         }
         .frame(height: 3)

@@ -1,6 +1,5 @@
 import SwiftUI
 
-@available(macOS 26.0, *)
 extension PlaylistDetailView {
     private func makeFallbackAlbum(from detail: PlaylistDetail) -> Album {
         Album(
@@ -45,89 +44,81 @@ extension PlaylistDetailView {
         fallbackAlbum: Album,
         showsTitles: Bool
     ) -> some View {
-        HStack(spacing: 16) {
-            self.playbackButtons(
-                detail,
-                playableTracks: playableTracks,
-                fallbackAlbum: fallbackAlbum,
-                showsTitles: showsTitles
-            )
+        HStack(spacing: 12) {
+            Button {
+                self.playAll(
+                    detail.tracks, fallbackArtist: detail.author?.name,
+                    fallbackAlbum: fallbackAlbum
+                )
+            } label: {
+                self.headerActionLabel(localized: "Play", systemImage: "play.fill", showsTitle: showsTitles)
+            }
+            .compatGlassProminentButton()
+            .controlSize(.large)
+            .disabled(playableTracks.isEmpty)
 
-            self.sidebarButton(detail, showsTitles: showsTitles)
             self.libraryButton(detail, showsTitles: showsTitles)
             self.playlistManagementButtons(detail, showsTitles: showsTitles)
+            self.secondaryActionsMenu(
+                detail,
+                playableTracks: playableTracks,
+                fallbackAlbum: fallbackAlbum
+            )
         }
     }
 
-    @ViewBuilder
-    private func playbackButtons(
+    private func secondaryActionsMenu(
         _ detail: PlaylistDetail,
         playableTracks: [Song],
-        fallbackAlbum: Album,
-        showsTitles: Bool
+        fallbackAlbum: Album
     ) -> some View {
-        Button {
-            self.playAll(
-                detail.tracks, fallbackArtist: detail.author?.name,
-                fallbackAlbum: fallbackAlbum
-            )
-        } label: {
-            self.headerActionLabel(localized: "Play", systemImage: "play.fill", showsTitle: showsTitles)
-        }
-        .buttonStyle(.glassProminent)
-        .controlSize(.large)
-        .disabled(playableTracks.isEmpty)
-
-        Button {
-            SongActionsHelper.addSongsToQueueNext(
-                playableTracks,
-                playerService: self.playerService,
-                fallbackArtist: detail.author?.name,
-                fallbackAlbum: fallbackAlbum
-            )
-        } label: {
-            self.headerActionLabel(localized: "Play Next", systemImage: "text.insert", showsTitle: showsTitles)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .disabled(playableTracks.isEmpty)
-
-        Button {
-            SongActionsHelper.addSongsToQueueLast(
-                playableTracks,
-                playerService: self.playerService,
-                fallbackArtist: detail.author?.name,
-                fallbackAlbum: fallbackAlbum
-            )
-        } label: {
-            self.headerActionLabel(localized: "Add to Queue", systemImage: "text.append", showsTitle: showsTitles)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .disabled(playableTracks.isEmpty)
-    }
-
-    @ViewBuilder
-    private func sidebarButton(_ detail: PlaylistDetail, showsTitles: Bool) -> some View {
-        if self.hasPersonalAccount, let sidebarItem = SidebarPinnedItem.from(detail) {
-            let isPinnedToSidebar = self.sidebarPinnedItemsManager?.isPinned(sidebarItem) ?? false
+        Menu {
             Button {
-                self.sidebarPinnedItemsManager?.toggle(sidebarItem)
-            } label: {
-                self.headerActionLabel(
-                    isPinnedToSidebar ? String(localized: "In Sidebar") : String(localized: "Add to Sidebar"),
-                    systemImage: isPinnedToSidebar ? "checkmark.circle.fill" : "sidebar.left",
-                    showsTitle: showsTitles
+                SongActionsHelper.addSongsToQueueNext(
+                    playableTracks,
+                    playerService: self.playerService,
+                    fallbackArtist: detail.author?.name,
+                    fallbackAlbum: fallbackAlbum
                 )
+            } label: {
+                Label(String(localized: "Play Next"), systemImage: "text.insert")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .help(
-                isPinnedToSidebar
-                    ? String(localized: "Remove from Sidebar")
-                    : String(localized: "Add to Sidebar")
-            )
+            .disabled(playableTracks.isEmpty)
+
+            Button {
+                SongActionsHelper.addSongsToQueueLast(
+                    playableTracks,
+                    playerService: self.playerService,
+                    fallbackArtist: detail.author?.name,
+                    fallbackAlbum: fallbackAlbum
+                )
+            } label: {
+                Label(String(localized: "Add to Queue"), systemImage: "text.append")
+            }
+            .disabled(playableTracks.isEmpty)
+
+            if self.hasPersonalAccount, let sidebarItem = SidebarPinnedItem.from(detail) {
+                Divider()
+                let isPinnedToSidebar = self.sidebarPinnedItemsManager?.isPinned(sidebarItem) ?? false
+                Button {
+                    self.sidebarPinnedItemsManager?.toggle(sidebarItem)
+                } label: {
+                    Label(
+                        isPinnedToSidebar ? String(localized: "Remove from Sidebar") : String(localized: "Add to Sidebar"),
+                        systemImage: isPinnedToSidebar ? "checkmark.circle.fill" : "sidebar.left"
+                    )
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 14, weight: .semibold))
+                .frame(width: 28, height: 28)
+                .contentShape(Circle())
         }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .help(String(localized: "More Actions"))
+        .accessibilityLabel(String(localized: "More Actions"))
     }
 
     @ViewBuilder

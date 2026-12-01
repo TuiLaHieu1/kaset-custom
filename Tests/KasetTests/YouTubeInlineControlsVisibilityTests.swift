@@ -45,21 +45,21 @@ struct YouTubeInlineControlsVisibilityTests {
             videoSize: video,
             visibleBounds: CGRect(x: 0, y: 870, width: 1600, height: 700)
         ))
-        // Scrolled so the strip sits just inside the top edge.
+        // Scrolled so the strip sits just inside the top edge (900 - 66 = 834).
         #expect(YouTubeInlineControlsVisibility.isControlsRegionVisible(
             videoSize: video,
-            visibleBounds: CGRect(x: 0, y: 840, width: 1600, height: 700)
+            visibleBounds: CGRect(x: 0, y: 834, width: 1600, height: 700)
         ))
-        // The bottom bar's inset shrinks the viewport by 60pt; adding it back
+        // The bottom bar's inset shrinks the viewport by 66pt; adding it back
         // gives the same answer as with the bar hidden, so it can't lock itself in.
         #expect(YouTubeInlineControlsVisibility.isControlsRegionVisible(
             videoSize: video,
-            visibleBounds: CGRect(x: 0, y: -20, width: 1600, height: 880),
-            bottomInset: 60
+            visibleBounds: CGRect(x: 0, y: -20, width: 1600, height: 874),
+            bottomInset: 66
         ))
         #expect(!YouTubeInlineControlsVisibility.isControlsRegionVisible(
             videoSize: video,
-            visibleBounds: CGRect(x: 0, y: -20, width: 1600, height: 880)
+            visibleBounds: CGRect(x: 0, y: -20, width: 1600, height: 874)
         ))
         // Outside a scroll view there is nothing to scroll away from.
         #expect(YouTubeInlineControlsVisibility.isControlsRegionVisible(

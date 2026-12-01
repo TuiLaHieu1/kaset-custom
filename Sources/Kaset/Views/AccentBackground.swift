@@ -8,15 +8,20 @@ import SwiftUI
 struct AccentBackground: View {
     let imageURL: URL?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var palette: ColorExtractor.ColorPalette = .default
     @State private var isLoaded = false
 
     var body: some View {
         Group {
-            if self.colorScheme == .dark {
+            if self.reduceTransparency {
+                Color(nsColor: .windowBackgroundColor)
+            } else if self.colorScheme == .dark {
                 self.darkModeBackground
+                    .drawingGroup()
             } else {
                 self.lightModeBackground
+                    .drawingGroup()
             }
         }
         .animation(.easeInOut(duration: 0.5), value: self.isLoaded)

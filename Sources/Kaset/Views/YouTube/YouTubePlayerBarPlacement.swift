@@ -11,9 +11,9 @@ enum YouTubeInlineControlsVisibility {
     /// presses) before the controls fade out.
     static let idleDelay: Duration = .seconds(3)
 
-    /// Height the bar occupies, on the video or as the bottom inset (the 52pt
+    /// Height the bar occupies, on the video or as the bottom inset (the 58pt
     /// capsule plus its 8pt bottom padding).
-    static let controlsRegionHeight: CGFloat = 60
+    static let controlsRegionHeight: CGFloat = 66
 
     /// Like a regular video player: visible while paused, for `idleDelay`
     /// after the pointer moves over the video or a key is pressed, while the

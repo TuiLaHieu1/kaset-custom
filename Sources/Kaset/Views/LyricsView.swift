@@ -26,7 +26,6 @@ enum LyricsPollLease {
 // MARK: - LyricsView
 
 /// Right sidebar panel displaying lyrics for the current track.
-@available(macOS 26.0, *)
 struct LyricsView: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(SyncedLyricsService.self) private var syncedLyricsService
@@ -40,12 +39,24 @@ struct LyricsView: View {
     @State private var lastLoadedVideoId: String?
     @State private var isLoadingFallback = false
 
-    // AI explanation state
-    @State private var lyricsSummary: LyricsSummary?
-    @State private var partialSummary: LyricsSummary.PartiallyGenerated?
+    // AI explanation state (type-erased storage for macOS 15 compatibility)
+    @State private var lyricsSummaryStorage: Any?
+    @State private var partialSummaryStorage: Any?
     @State private var isExplaining = false
     @State private var showExplanation = false
     @State private var explanationError: String?
+
+    @available(macOS 26.0, *)
+    private var lyricsSummary: LyricsSummary? {
+        get { self.lyricsSummaryStorage as? LyricsSummary }
+        nonmutating set { self.lyricsSummaryStorage = newValue }
+    }
+
+    @available(macOS 26.0, *)
+    private var partialSummary: LyricsSummary.PartiallyGenerated? {
+        get { self.partialSummaryStorage as? LyricsSummary.PartiallyGenerated }
+        nonmutating set { self.partialSummaryStorage = newValue }
+    }
 
     private let logger = DiagnosticsLogger.ai
 
@@ -66,15 +77,15 @@ struct LyricsView: View {
                 self.contentView
             }
             .frame(width: self.preferredWidth)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
+            .compatGlass(interactive: true, in: .rect(cornerRadius: 20, style: .continuous), isEnabled: self.showsPanel)
             .compatGlassID("lyricsPanel", in: self.lyricsNamespace)
         }
         .compatGlassTransition(.materialize)
         .onChange(of: self.playerService.currentTrack?.videoId) { _, newVideoId in
-            if let videoId = newVideoId, videoId != lastLoadedVideoId {
+            if let videoId = newVideoId, videoId != self.lastLoadedVideoId {
                 // Reset explanation when track changes
-                self.lyricsSummary = nil
-                self.partialSummary = nil
+                self.lyricsSummaryStorage = nil
+                self.partialSummaryStorage = nil
                 self.showExplanation = false
                 self.explanationError = nil
                 Task {
@@ -112,10 +123,40 @@ struct LyricsView: View {
     // MARK: - Header
 
     private var headerView: some View {
-        HStack {
-            Text(String(localized: "Lyrics"))
-                .font(.headline)
-                .foregroundStyle(.primary)
+        HStack(spacing: 8) {
+            if self.showsPanel {
+                HStack(spacing: 2) {
+                    Button {
+                        // Already showing lyrics
+                    } label: {
+                        Text(String(localized: "Lyrics"))
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(.quaternary.opacity(0.65), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        withAnimation(AppAnimation.smooth) {
+                            self.playerService.showQueue = true
+                        }
+                    } label: {
+                        Text(String(localized: "Up Next"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(2)
+                .background(.quaternary.opacity(0.35), in: Capsule())
+            } else {
+                Text(String(localized: "Lyrics"))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
+            }
             Spacer()
 
             // Explain button (AI-powered)
@@ -123,22 +164,27 @@ struct LyricsView: View {
                 Button {
                     if self.showExplanation {
                         self.showExplanation = false
-                    } else if self.lyricsSummary != nil {
+                    } else if self.lyricsSummaryStorage != nil {
                         self.showExplanation = true
-                    } else {
+                    } else if #available(macOS 26.0, *) {
                         Task {
                             await self.explainLyrics()
                         }
                     }
                 } label: {
-                    if self.isExplaining {
-                        ProgressView()
-                            .controlSize(.small)
-                            .scaleEffect(0.6)
-                            .frame(width: 10, height: 10)
-                    } else {
-                        Image(systemName: self.showExplanation ? "sparkles.rectangle.stack.fill" : "sparkles")
+                    Group {
+                        if self.isExplaining {
+                            ProgressView()
+                                .controlSize(.small)
+                                .scaleEffect(0.6)
+                                .frame(width: 12, height: 12)
+                        } else {
+                            Image(systemName: self.showExplanation ? "sparkles.rectangle.stack.fill" : "sparkles")
+                                .font(.system(size: 13, weight: .medium))
+                        }
                     }
+                    .frame(width: 28, height: 28)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(self.showExplanation ? .purple : .secondary)
@@ -147,9 +193,26 @@ struct LyricsView: View {
                 .requiresIntelligence()
                 .disabled(self.isExplaining)
             }
+
+            if self.showsPanel, self.playerService.showLyrics {
+                Button {
+                    withAnimation(AppAnimation.smooth) {
+                        self.playerService.showLyrics = false
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Close"))
+                .accessibilityLabel(String(localized: "Close"))
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Content
@@ -184,19 +247,28 @@ struct LyricsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    @ViewBuilder
+    private var aiExplanationContainer: some View {
+        if #available(macOS 26.0, *) {
+            if self.isExplaining, let partial = self.partialSummary {
+                self.streamingExplanationSection(partial)
+            } else if self.showExplanation, let summary = self.lyricsSummary {
+                self.explanationSection(summary)
+            } else if let error = self.explanationError {
+                self.errorSection(error)
+            }
+        } else if let error = self.explanationError {
+            self.errorSection(error)
+        }
+    }
+
     private func syncedLyricsContentView(_ synced: SyncedLyrics) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // AI Explanation section (streaming or complete)
             if self.isExplaining || self.showExplanation || self.explanationError != nil {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if self.isExplaining, let partial = partialSummary {
-                            self.streamingExplanationSection(partial)
-                        } else if self.showExplanation, let summary = lyricsSummary {
-                            self.explanationSection(summary)
-                        } else if let error = explanationError {
-                            self.errorSection(error)
-                        }
+                        self.aiExplanationContainer
                     }
                 }
                 .frame(maxHeight: 200)
@@ -220,16 +292,8 @@ struct LyricsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // AI Explanation section (streaming or complete)
-                if self.isExplaining, let partial = self.partialSummary {
-                    self.streamingExplanationSection(partial)
-                    Divider()
-                        .padding(.vertical, 12)
-                } else if self.showExplanation, let summary = self.lyricsSummary {
-                    self.explanationSection(summary)
-                    Divider()
-                        .padding(.vertical, 12)
-                } else if let error = self.explanationError {
-                    self.errorSection(error)
+                if self.isExplaining || self.showExplanation || self.explanationError != nil {
+                    self.aiExplanationContainer
                     Divider()
                         .padding(.vertical, 12)
                 }
@@ -252,7 +316,7 @@ struct LyricsView: View {
 
                     Text(source)
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, self.showsPanel ? 16 : 32)
                         .padding(.vertical, 12)
                 }
@@ -260,6 +324,7 @@ struct LyricsView: View {
         }
     }
 
+    @available(macOS 26.0, *)
     private func explanationSection(_ summary: LyricsSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             // Mood
@@ -294,10 +359,13 @@ struct LyricsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
         }
-        .background(.purple.opacity(0.05))
+        .background(.purple.opacity(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     /// Shows partial content as it streams in from the AI.
+    @available(macOS 26.0, *)
     private func streamingExplanationSection(_ partial: LyricsSummary.PartiallyGenerated) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             // Mood (shows when available)
@@ -349,13 +417,15 @@ struct LyricsView: View {
                         .frame(width: 10, height: 10)
                     Text(String(localized: "Analyzing..."))
                         .font(.subheadline)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }
         }
-        .background(.purple.opacity(0.05))
+        .background(.purple.opacity(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     /// Shows error state for failed AI explanation.
@@ -367,17 +437,21 @@ struct LyricsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer()
-            Button(String(localized: "Retry")) {
-                self.explanationError = nil
-                Task {
-                    await self.explainLyrics()
+            if #available(macOS 26.0, *) {
+                Button(String(localized: "Retry")) {
+                    self.explanationError = nil
+                    Task {
+                        await self.explainLyrics()
+                    }
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
         }
         .padding(16)
-        .background(.orange.opacity(0.05))
+        .background(.orange.opacity(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     private var noLyricsView: some View {
@@ -470,6 +544,7 @@ struct LyricsView: View {
         }
     }
 
+    @available(macOS 26.0, *)
     private func explainLyrics() async {
         guard self.syncedLyricsService.currentLyrics.isAvailable,
               let track = playerService.currentTrack

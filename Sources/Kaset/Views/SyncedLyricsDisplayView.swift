@@ -25,8 +25,8 @@ struct SyncedLyricsDisplayView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: self.isFullScreen ? .leading : .center, spacing: self.isFullScreen ? 28 : 20) {
-                    Spacer().frame(height: self.isFullScreen ? 220 : 150) // Top padding
+                LazyVStack(alignment: .leading, spacing: self.isFullScreen ? 28 : 16) {
+                    Spacer().frame(height: self.isFullScreen ? 220 : 80) // Top padding
 
                     ForEach(self.lyrics.lines.indices, id: \.self) { lineIndex in
                         let line = self.lyrics.lines[lineIndex]
@@ -40,11 +40,23 @@ struct SyncedLyricsDisplayView: View {
                         .id(line.id)
                     }
 
-                    Spacer().frame(height: self.isFullScreen ? 260 : 150) // Bottom padding
+                    Spacer().frame(height: self.isFullScreen ? 260 : 100) // Bottom padding
                 }
-                .padding(.horizontal, self.isFullScreen ? 32 : 24)
+                .padding(.horizontal, self.isFullScreen ? 32 : 20)
             }
             .scrollIndicators(.hidden)
+            .mask(
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black, location: 0.08),
+                        .init(color: .black, location: 0.92),
+                        .init(color: .clear, location: 1.0),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
             .task(id: self.currentLineIndex) {
                 guard let currentLineIndex = self.currentLineIndex,
                       self.lyrics.lines.indices.contains(currentLineIndex)
@@ -95,33 +107,33 @@ struct SyncedLineView: View {
     private let animation = Animation.spring(response: 0.45, dampingFraction: 0.82)
 
     var body: some View {
-        VStack(alignment: self.isFullScreen ? .leading : .center, spacing: self.isFullScreen ? 8 : 4) {
-            // Original text
-            Text(self.line.text.isEmpty ? "♪" : self.line.text)
-                .font(self.primaryFont)
-                .foregroundStyle(self.primaryTextColor)
-                .lineSpacing(self.isFullScreen ? 8 : 4)
+        Button(action: self.onTap) {
+            VStack(alignment: .leading, spacing: self.isFullScreen ? 8 : 4) {
+                // Original text
+                Text(self.line.text.isEmpty ? "♪" : self.line.text)
+                    .font(self.primaryFont)
+                    .foregroundStyle(self.primaryTextColor)
+                    .lineSpacing(self.isFullScreen ? 8 : 4)
 
-            // Romanized text (only if present and differs from original)
-            if let romaji = self.line.romanizedText {
-                Text(romaji)
-                    .font(self.romanizedFont)
-                    .italic()
-                    .foregroundStyle(self.romanizedTextColor)
+                // Romanized text (only if present and differs from original)
+                if let romaji = self.line.romanizedText {
+                    Text(romaji)
+                        .font(self.romanizedFont)
+                        .italic()
+                        .foregroundStyle(self.romanizedTextColor)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(self.overallOpacity)
+            .blur(radius: self.blurRadius)
+            .scaleEffect(self.scale)
+            .multilineTextAlignment(.leading)
+            .lineLimit(nil)
+            .contentShape(Rectangle())
         }
-        .opacity(self.overallOpacity)
-        .blur(radius: self.blurRadius)
-        .scaleEffect(self.scale)
+        .buttonStyle(.plain)
         .animation(self.animation, value: self.status)
         .animation(self.animation, value: self.isHovered)
-        .multilineTextAlignment(self.isFullScreen ? .leading : .center)
-        .lineLimit(nil)
-        // Use content shape to allow tapping on empty space around text too
-        .contentShape(Rectangle())
-        .onTapGesture {
-            self.onTap()
-        }
         .onHover { hovering in
             self.isHovered = hovering
         }
@@ -138,9 +150,9 @@ struct SyncedLineView: View {
             }
         } else {
             if self.status == .current {
-                .system(size: 26, weight: .bold, design: .default)
+                .system(size: 22, weight: .bold, design: .default)
             } else {
-                .system(size: 20, weight: .medium, design: .default)
+                .system(size: 17, weight: .semibold, design: .default)
             }
         }
     }
@@ -154,9 +166,9 @@ struct SyncedLineView: View {
             }
         } else {
             if self.status == .current {
-                .system(size: 18, weight: .regular, design: .default)
+                .system(size: 15, weight: .regular, design: .default)
             } else {
-                .system(size: 14, weight: .regular, design: .default)
+                .system(size: 13, weight: .regular, design: .default)
             }
         }
     }

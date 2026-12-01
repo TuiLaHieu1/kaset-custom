@@ -55,15 +55,17 @@ struct QueueView: View {
             }
 
             Button {
-                self.playerService.toggleQueueDisplayMode()
+                self.playerService.showQueue = false
             } label: {
-                Label(String(localized: "Edit"), systemImage: "square.and.pencil")
-                    .font(.system(size: 12))
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help(String(localized: "Open queue in side panel"))
-            .accessibilityLabel(String(localized: "Open queue in side panel"))
+            .help(String(localized: "Close"))
+            .accessibilityLabel(String(localized: "Close"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)

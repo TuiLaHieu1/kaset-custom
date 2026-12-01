@@ -55,6 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var playbackKeyboardMonitor: Any?
 
     func applicationWillFinishLaunching(_: Notification) {
+        if Bundle.main.bundleIdentifier == nil, !UITestConfig.isRunningUnitTests {
+            NSApplication.shared.setActivationPolicy(.regular)
+            NSApplication.shared.activate(ignoringOtherApps: true)
+        }
         SettingsManager.shared.appearance.apply()
     }
 
@@ -198,9 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // through an auxiliary player must leave a deliberately hidden main
         // window alone. Dock-icon reopening is handled explicitly below.
         if self.isSwitchedToMiniPlayer {
-            if #available(macOS 26.0, *) {
-                MiniPlayerWindowController.shared.orderFrontIfVisible()
-            }
+            MiniPlayerWindowController.shared.orderFrontIfVisible()
             return
         }
 
@@ -337,9 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Handle reopen (clicking dock icon) when all windows are closed.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         if self.isSwitchedToMiniPlayer {
-            if #available(macOS 26.0, *) {
-                MiniPlayerWindowController.shared.orderFrontIfVisible()
-            }
+            MiniPlayerWindowController.shared.orderFrontIfVisible()
             return false
         }
 

@@ -187,7 +187,7 @@ final class HomeItemCell: NSView {
         }
         let symbol = liked ? "hand.thumbsup.fill" : "hand.thumbsup"
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-            .applying(.init(paletteColors: [liked ? .systemRed : .secondaryLabelColor]))
+            .applying(.init(paletteColors: [liked ? PackageResourceLookup.brandAccentNSColor : .secondaryLabelColor]))
         guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) else {
             return nil
         }

@@ -14,19 +14,11 @@ struct YouTubeSidebar: View {
 
     var body: some View {
         List {
-            // Main navigation
+            // 2x2 Bento primary navigation + Search
             Section {
-                self.row(for: .search)
-                self.row(for: .home)
-                if self.hasPersonalAccount {
-                    self.row(for: .subscriptions)
-                }
-            }
-
-            // Discover section
-            Section(String(localized: "Discover")) {
-                self.row(for: .explore)
-                self.row(for: .shorts)
+                self.bentoNavigationGrid
+                    .listRowInsets(EdgeInsets(top: 2, leading: 2, bottom: 4, trailing: 2))
+                    .listRowBackground(Color.clear)
             }
 
             if self.hasPersonalAccount {
@@ -42,10 +34,57 @@ struct YouTubeSidebar: View {
         .listStyle(.sidebar)
         .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.YouTubeSidebar.container)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SourceToggleView()
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 6)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SidebarFooterView()
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
+        .navigationSplitViewColumnWidth(min: 220, ideal: 244, max: 300)
+    }
+
+    private var bentoNavigationGrid: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                self.bentoTile(for: .home)
+                if self.hasPersonalAccount {
+                    self.bentoTile(for: .subscriptions)
+                } else {
+                    self.bentoTile(for: .explore)
+                }
+            }
+
+            HStack(spacing: 6) {
+                self.bentoTile(for: .shorts)
+                if self.hasPersonalAccount {
+                    self.bentoTile(for: .explore)
+                } else {
+                    self.bentoTile(for: .search)
+                }
+            }
+
+            if self.hasPersonalAccount {
+                self.bentoTile(for: .search, layout: .horizontal)
+            }
+        }
+    }
+
+    private func bentoTile(
+        for item: YouTubeNavigationItem,
+        layout: KasetSidebarBentoTile.Layout = .vertical
+    ) -> some View {
+        KasetSidebarBentoTile(
+            title: item.displayName,
+            systemImage: item.icon,
+            isSelected: self.selection == item,
+            layout: layout
+        ) {
+            self.select(item)
+        }
+        .accessibilityIdentifier(AccessibilityID.YouTubeSidebar.item(for: item))
     }
 
     private var hasPersonalAccount: Bool {

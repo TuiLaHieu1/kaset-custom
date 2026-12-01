@@ -70,7 +70,7 @@ struct PlayerBarProgressLane: View {
     }
 
     private var liveIndicator: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
             HStack(spacing: 4) {
                 Circle()
                     .fill(.red)
@@ -80,37 +80,33 @@ struct PlayerBarProgressLane: View {
                     .font(.system(size: 11))
                     .lineLimit(1)
             }
-            .frame(height: 12)
 
             Capsule()
                 .fill(self.accent)
                 .frame(height: PlayerBarSliderVisuals.trackThickness)
-                .frame(height: 12, alignment: .top)
         }
-        .frame(height: 30)
+        .frame(height: 18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Live stream"))
     }
 
     private var playbackTimeline: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                Text(self.elapsedText)
-                    .foregroundStyle(.secondary)
-
-                Spacer(minLength: 8)
-
-                Text(self.remainingText)
-                    .foregroundStyle(.secondary)
-            }
-            .font(.system(size: 11))
-            .monospacedDigit()
-            .lineLimit(1)
-            .frame(height: 12)
+        HStack(spacing: 8) {
+            Text(self.elapsedText)
+                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .lineLimit(1)
 
             self.progressBar
+
+            Text(self.remainingText)
+                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .lineLimit(1)
         }
-        .frame(height: 30)
+        .frame(height: 18)
         .accessibilityElement()
         .accessibilityLabel(String(localized: "Playback position"))
         .accessibilityValue(self.accessibilityValue)

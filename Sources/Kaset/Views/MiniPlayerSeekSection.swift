@@ -87,21 +87,12 @@ struct MiniPlayerSeekSection: View {
 
     @ViewBuilder
     private var slider: some View {
-        switch self.style {
-        case .mini:
-            Slider(value: self.$state.seekValue, in: 0 ... 1, onEditingChanged: self.seekEditingChanged)
-                .controlSize(.small)
-                .tint(PackageResourceLookup.brandAccent)
-                .focusable(false)
-                .accessibilityIdentifier(AccessibilityID.MiniPlayer.seekSlider)
-        case .nowPlaying:
-            NowPlayingCapsuleSlider(
-                value: self.$state.seekValue,
-                accessibilityLabel: String(localized: "Playback position"),
-                accessibilityValue: PlayerBarSeekController.formatTime(self.state.seekValue * self.playerService.duration),
-                onEditingChanged: self.seekEditingChanged
-            )
-        }
+        NowPlayingCapsuleSlider(
+            value: self.$state.seekValue,
+            accessibilityLabel: String(localized: "Playback position"),
+            accessibilityValue: PlayerBarSeekController.formatTime(self.state.seekValue * self.playerService.duration),
+            onEditingChanged: self.seekEditingChanged
+        )
     }
 
     private func seekEditingChanged(_ editing: Bool) {

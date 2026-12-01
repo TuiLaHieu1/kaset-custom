@@ -166,7 +166,6 @@ struct AmbientVideoBackdrop: View {
                 Self.aurora(colors: upperColors, size: size, time: time, colorScheme: self.colorScheme, intensity: intensity)
                     .opacity(blend)
             }
-            .animation(.easeInOut(duration: 0.7), value: self.liveFraction)
         }
     }
 

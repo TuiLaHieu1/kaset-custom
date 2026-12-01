@@ -17,17 +17,10 @@ struct SourceToggleView: View {
     @Namespace private var segmentNamespace
 
     var body: some View {
-        Group {
-            if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                self.segments
-                    .glassEffect(.regular.interactive(), in: .capsule)
-            } else {
-                self.segments
-                    .background(.quaternary.opacity(0.5), in: Capsule())
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.SourceToggle.container)
-        .accessibilityElement(children: .contain)
+        self.segments
+            .compatGlass(interactive: true, in: .capsule)
+            .accessibilityIdentifier(AccessibilityID.SourceToggle.container)
+            .accessibilityElement(children: .contain)
     }
 
     private var segments: some View {
