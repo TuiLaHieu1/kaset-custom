@@ -34,6 +34,7 @@ struct SongThumbnailView: View {
     let song: Song
     var size: CGFloat = 48
     var cornerRadius: CGFloat = 6
+    var decodeSize: CGFloat?
 
     @State private var failedPrimaryKey: SongThumbnailSource.PrimaryFailureKey?
 
@@ -75,7 +76,7 @@ struct SongThumbnailView: View {
     }
 
     private var targetSize: CGSize {
-        let dimension = max(self.size, 1)
+        let dimension = max(self.decodeSize ?? self.size, 1)
         return CGSize(width: dimension, height: dimension)
     }
 

@@ -37,6 +37,18 @@ private actor ImageDecodeLimiter {
 
 /// Thread-safe image cache with memory and disk caching.
 actor ImageCache {
+    private struct ImageRequest {
+        let token: UUID
+        let task: Task<NSImage?, Never>
+        var waiters: Set<UUID>
+    }
+
+    private struct DataRequest {
+        let token: UUID
+        let task: Task<Data?, Never>
+        var waiters: Set<UUID>
+    }
+
     static let shared = ImageCache()
     /// Name of the on-disk cache directory inside the user caches directory.
     private static let diskCacheDirectoryName = "com.kaset.imagecache"
@@ -66,8 +78,8 @@ actor ImageCache {
     /// Keyed by URL + target size (the memory-cache key), so an in-flight
     /// 320×180 fetch is not awaited by a 1280×720 request and handed back the
     /// small downsampled image.
-    private var inFlight: [NSString: (token: UUID, task: Task<NSImage?, Never>)] = [:]
-    private var rawDataInFlight: [String: (token: UUID, task: Task<Data?, Never>)] = [:]
+    private var inFlight: [NSString: ImageRequest] = [:]
+    private var rawDataInFlight: [String: DataRequest] = [:]
     private let decodeLimiter = ImageDecodeLimiter(limit: 4)
     private let fileManager = FileManager.default
     private let session: URLSession
@@ -147,6 +159,7 @@ actor ImageCache {
     }
 
     func image(for url: URL, targetSize: CGSize? = nil) async -> NSImage? {
+        guard !Task.isCancelled else { return nil }
         // Memory cache is keyed by URL *and* target size: the same thumbnail is
         // requested at different sizes (Home cards at 320×180, the watch
         // placeholder at 1280×720). Keying by URL alone let the first small
@@ -162,8 +175,11 @@ actor ImageCache {
         // means two callers — e.g. the first-screen prefetch and a visible card
         // — share one disk read + at most one network download instead of
         // racing past each other and both downloading.
-        if let existing = inFlight[memoryKey] {
-            return await existing.task.value
+        let waiter = UUID()
+        if var existing = inFlight[memoryKey] {
+            existing.waiters.insert(waiter)
+            self.inFlight[memoryKey] = existing
+            return await self.awaitImage(existing.task, key: memoryKey as String, token: existing.token, waiter: waiter)
         }
 
         let task = Task<NSImage?, Never> { [self] in
@@ -171,13 +187,23 @@ actor ImageCache {
             // requested size, so different sizes share one download but get
             // distinct decodes. loadFromDisk is nonisolated (immutable state),
             // run detached so the decode does not serialize on the actor.
-            await self.decodeLimiter.acquire()
-            let diskImage = await Task.detached(priority: .utility, operation: {
-                self.loadFromDisk(url: url, targetSize: targetSize)
-            }).value
-            await self.decodeLimiter.release()
+            let diskImage: NSImage?
+            if self.fileManager.fileExists(atPath: self.diskCachePath(for: url).path) {
+                await self.decodeLimiter.acquire()
+                if Task.isCancelled {
+                    await self.decodeLimiter.release()
+                    return nil
+                }
+                diskImage = await Task.detached(priority: .utility) {
+                    self.loadFromDisk(url: url, targetSize: targetSize)
+                }.value
+                await self.decodeLimiter.release()
+            } else {
+                diskImage = nil
+            }
+            guard !Task.isCancelled else { return nil }
             if let diskImage {
-                let cost = Int(diskImage.size.width * diskImage.size.height * 4)
+                let cost = Self.decodedCost(of: diskImage)
                 self.memoryCache.setObject(diskImage, forKey: memoryKey, cost: cost)
                 return diskImage
             }
@@ -185,12 +211,16 @@ actor ImageCache {
             // Cold miss: download raw bytes once per URL, then decode independently per target size.
             guard let data = await self.rawImageData(for: url) else { return nil }
             await self.decodeLimiter.acquire()
+            if Task.isCancelled {
+                await self.decodeLimiter.release()
+                return nil
+            }
             let image = await Task.detached(priority: .utility, operation: {
                 Self.createImage(from: data, targetSize: targetSize)
             }).value
             await self.decodeLimiter.release()
-            guard let image else { return nil }
-            let cost = targetSize != nil ? Int(image.size.width * image.size.height * 4) : data.count
+            guard let image, !Task.isCancelled else { return nil }
+            let cost = Self.decodedCost(of: image)
             self.memoryCache.setObject(image, forKey: memoryKey, cost: cost)
             return image
         }
@@ -198,12 +228,39 @@ actor ImageCache {
         // Only remove the entry this call registered; `clearMemoryCache()` or a newer
         // request may have replaced it while this task was running.
         let token = UUID()
-        self.inFlight[memoryKey] = (token, task)
-        let result = await task.value
-        if self.inFlight[memoryKey]?.token == token {
-            self.inFlight.removeValue(forKey: memoryKey)
+        self.inFlight[memoryKey] = ImageRequest(token: token, task: task, waiters: [waiter])
+        return await self.awaitImage(task, key: memoryKey as String, token: token, waiter: waiter)
+    }
+
+    private static func decodedCost(of image: NSImage) -> Int {
+        let pixels = image.representations.map { representation in
+            max(0, representation.pixelsWide) * max(0, representation.pixelsHigh)
+        }.max() ?? 0
+        return max(1, pixels > 0 ? pixels * 4 : Int(image.size.width * image.size.height * 4))
+    }
+
+    private func awaitImage(
+        _ task: Task<NSImage?, Never>, key: String, token: UUID, waiter: UUID
+    ) async -> NSImage? {
+        await withTaskCancellationHandler {
+            let result = await task.value
+            self.releaseImageWaiter(key: key, token: token, waiter: waiter)
+            return Task.isCancelled ? nil : result
+        } onCancel: {
+            Task { await self.releaseImageWaiter(key: key, token: token, waiter: waiter) }
         }
-        return result
+    }
+
+    private func releaseImageWaiter(key: String, token: UUID, waiter: UUID) {
+        let cacheKey = key as NSString
+        guard var entry = self.inFlight[cacheKey], entry.token == token,
+              entry.waiters.remove(waiter) != nil else { return }
+        if entry.waiters.isEmpty {
+            entry.task.cancel()
+            self.inFlight.removeValue(forKey: cacheKey)
+        } else {
+            self.inFlight[cacheKey] = entry
+        }
     }
 
     /// Memory-cache key combining the URL with the requested decode size, so
@@ -219,30 +276,53 @@ actor ImageCache {
     }
 
     private func rawImageData(for url: URL) async -> Data? {
+        guard !Task.isCancelled else { return nil }
         let key = self.cacheKey(for: url)
-        if let existing = self.rawDataInFlight[key] {
-            return await existing.task.value
+        let waiter = UUID()
+        if var existing = self.rawDataInFlight[key] {
+            existing.waiters.insert(waiter)
+            self.rawDataInFlight[key] = existing
+            return await self.awaitRawData(existing.task, key: key, token: existing.token, waiter: waiter)
         }
 
         let task = Task<Data?, Never> { [session] in
             do {
                 let (data, response) = try await session.data(from: url)
-                guard Self.isSuccessfulResponse(response) else { return nil }
+                guard Self.isSuccessfulResponse(response), !Task.isCancelled else { return nil }
+                // Persist in the shared download task. The first size-specific
+                // consumer may disappear while another still needs these bytes.
+                self.saveToDisk(url: url, data: data)
                 return data
             } catch {
                 return nil
             }
         }
         let token = UUID()
-        self.rawDataInFlight[key] = (token, task)
-        let data = await task.value
-        if self.rawDataInFlight[key]?.token == token {
+        self.rawDataInFlight[key] = DataRequest(token: token, task: task, waiters: [waiter])
+        return await self.awaitRawData(task, key: key, token: token, waiter: waiter)
+    }
+
+    private func awaitRawData(
+        _ task: Task<Data?, Never>, key: String, token: UUID, waiter: UUID
+    ) async -> Data? {
+        await withTaskCancellationHandler {
+            let result = await task.value
+            self.releaseRawDataWaiter(key: key, token: token, waiter: waiter)
+            return Task.isCancelled ? nil : result
+        } onCancel: {
+            Task { await self.releaseRawDataWaiter(key: key, token: token, waiter: waiter) }
+        }
+    }
+
+    private func releaseRawDataWaiter(key: String, token: UUID, waiter: UUID) {
+        guard var entry = self.rawDataInFlight[key], entry.token == token,
+              entry.waiters.remove(waiter) != nil else { return }
+        if entry.waiters.isEmpty {
+            entry.task.cancel()
             self.rawDataInFlight.removeValue(forKey: key)
+        } else {
+            self.rawDataInFlight[key] = entry
         }
-        if let data {
-            self.saveToDisk(url: url, data: data)
-        }
-        return data
     }
 
     private static func uniqued(_ urls: [URL]) -> [URL] {
@@ -527,5 +607,9 @@ actor ImageCache {
 
     func diskCachePathForTesting(url: URL) -> URL {
         self.diskCachePath(for: url)
+    }
+
+    func rawDataWaiterCountForTesting(url: URL) -> Int {
+        self.rawDataInFlight[self.cacheKey(for: url)]?.waiters.count ?? 0
     }
 }

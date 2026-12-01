@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Grid card for a YouTube video: 16:9 thumbnail with duration badge,
 /// title, and channel/meta lines.
-struct VideoCard: View {
+struct VideoCard: View, Equatable {
     let video: YouTubeVideo
 
     var body: some View {

@@ -122,11 +122,14 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             context.coordinator.pendingIsPlaying = self.isPlaying
             return
         } else {
+            let entriesChanged = context.coordinator.entries != self.entries
             context.coordinator.entries = self.entries
             context.coordinator.currentIndex = self.currentIndex
             context.coordinator.isPlaying = self.isPlaying
-            viewController.tableView?.reloadData()
-            viewController.tableView?.normalizeVisibleRowFrames()
+            if entriesChanged {
+                viewController.tableView?.reloadData()
+                viewController.tableView?.normalizeVisibleRowFrames()
+            }
         }
 
         // Update current track highlighting and waveform animation
@@ -351,9 +354,12 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
 
         func tableView(_ tableView: NSTableView, draggingSession _: NSDraggingSession, endedAt _: NSPoint, operation _: NSDragOperation) {
             self.isDragging = false
+            let entriesBeforePending = self.entries
             self.applyPendingSnapshot()
-            tableView.reloadData()
-            (tableView as? DraggableTableView)?.normalizeVisibleRowFrames()
+            if self.entries != entriesBeforePending {
+                tableView.reloadData()
+                (tableView as? DraggableTableView)?.normalizeVisibleRowFrames()
+            }
         }
 
         /// Drop Destination

@@ -1,5 +1,4 @@
 // swiftlint:disable file_length
-import CryptoKit
 import Foundation
 import os
 
@@ -36,6 +35,11 @@ enum PaginatedContentType: String, Hashable {
 @MainActor
 // swiftlint:disable:next type_body_length
 final class YTMusicClient: YTMusicClientProtocol {
+    /// JSONSerialization produces an immutable tree that is transferred once
+    /// from the worker task to the main actor; callers never mutate it.
+    private struct ParsedJSONObject: @unchecked Sendable {
+        let value: [String: Any]
+    }
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
@@ -1930,15 +1934,13 @@ final class YTMusicClient: YTMusicClientProtocol {
             throw YTMusicError.authExpired
         }
 
-        // Compute SAPISIDHASH
         let origin = WebKitManager.origin
         let timestamp = Int(Date().timeIntervalSince1970)
-        let hashInput = "\(timestamp) \(sapisid) \(origin)"
-        let hash = Insecure.SHA1.hash(data: Data(hashInput.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-
-        let sapisidhash = "\(timestamp)_\(hash)"
+        let sapisidhash = InnerTubeSupport.sapisidHash(
+            sapisid: sapisid,
+            origin: origin,
+            timestamp: timestamp
+        )
 
         return [
             "Cookie": cookieHeader,
@@ -2121,14 +2123,17 @@ final class YTMusicClient: YTMusicClientProtocol {
         // Handle errors back on main actor
         switch result {
         case let .success(data):
-            // Parse JSON synchronously - JSONSerialization is highly optimized
-            // and typically completes in <5ms even for large responses.
-            // The actual response parsing (in Parsers/) is more expensive
-            // but must happen on MainActor anyway for @Observable updates.
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw YTMusicError.parseError(message: "Response is not a JSON object")
-            }
-            return json
+            // Large browse responses can block scrolling even if the network
+            // request itself has finished. Transfer the immutable JSON tree
+            // back to the actor only after deserialization completes.
+            let parsed = try await Task.detached(priority: .userInitiated) {
+                guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    throw YTMusicError.parseError(message: "Response is not a JSON object")
+                }
+                return ParsedJSONObject(value: json)
+            }.value
+            try Task.checkCancellation()
+            return parsed.value
         case let .authError(statusCode):
             self.logger.error("Auth error: HTTP \(statusCode)")
             if authenticated {

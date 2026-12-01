@@ -82,7 +82,7 @@ struct FullScreenPlayerView: View {
 
             if !self.reduceTransparency, let track = self.playerService.currentTrack {
                 // Primary blurred atmosphere
-                SongThumbnailView(song: track, size: 320, cornerRadius: 0)
+                SongThumbnailView(song: track, size: 320, cornerRadius: 0, decodeSize: 64)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scaleEffect(2.4)
                     .blur(radius: 110)
@@ -90,7 +90,7 @@ struct FullScreenPlayerView: View {
                     .clipped()
 
                 // Second blurred layer for Apple TV-style color bloom
-                SongThumbnailView(song: track, size: 240, cornerRadius: 0)
+                SongThumbnailView(song: track, size: 240, cornerRadius: 0, decodeSize: 64)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scaleEffect(1.6)
                     .blur(radius: 80)
@@ -139,7 +139,7 @@ struct FullScreenPlayerView: View {
     private func artwork(size: CGFloat) -> some View {
         Group {
             if let track = self.playerService.currentTrack {
-                SongThumbnailView(song: track, size: size, cornerRadius: 14)
+                SongThumbnailView(song: track, size: size, cornerRadius: 14, decodeSize: 540)
             } else {
                 RoundedRectangle(cornerRadius: 14)
                     .fill(.white.opacity(0.12))

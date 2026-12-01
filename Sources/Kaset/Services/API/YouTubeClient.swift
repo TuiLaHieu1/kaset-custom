@@ -8,9 +8,8 @@ import YouTubeAskCore
 /// Client for making authenticated requests to regular YouTube's internal
 /// InnerTube API (`www.youtube.com/youtubei/v1`, `WEB` client).
 ///
-/// Parallel to `YTMusicClient` by design: the request scaffolding is
-/// intentionally duplicated rather than shared so the proven music path
-/// stays untouched. The critical difference is the origin — SAPISIDHASH
+/// Parallel to `YTMusicClient` by design: the request scaffolding retains
+/// service-specific authentication policies. The critical difference is the origin — SAPISIDHASH
 /// and the `Origin`/`Referer`/`X-Origin` headers must all use
 /// `https://www.youtube.com`, not the music origin.
 ///

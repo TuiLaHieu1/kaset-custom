@@ -2,7 +2,7 @@ import AppKit
 
 // MARK: - ScrollActivityMonitor
 
-/// Tracks whether any scroll view in the app is live-scrolling.
+/// Tracks live scroll activity by scroll view identity.
 ///
 /// While content scrolls under a stationary pointer, AppKit fires hover
 /// enter/exit for every cell that passes beneath it. Each one flips `@State`
@@ -15,32 +15,23 @@ import AppKit
 /// Deliberately not `@Observable`: a scroll start or end must not invalidate
 /// any view body.
 @MainActor
-final class ScrollActivityMonitor {
+final class ScrollActivityMonitor: NSObject {
     static let shared = ScrollActivityMonitor()
 
-    private(set) var isScrolling = false
-    private var liveScrollCount = 0
+    private var activeScrollViews: [ObjectIdentifier: Date] = [:]
+    private let staleInterval: TimeInterval = 3
 
-    private init() {
+    private var isScrolling: Bool {
+        self.removeStaleScrolls()
+        return !self.activeScrollViews.isEmpty
+    }
+
+    override private init() {
+        super.init()
         let center = NotificationCenter.default
-        center.addObserver(
-            forName: NSScrollView.willStartLiveScrollNotification,
-            object: nil,
-            queue: .main
-        ) { _ in
-            MainActor.assumeIsolated {
-                ScrollActivityMonitor.shared.liveScrollStarted()
-            }
-        }
-        center.addObserver(
-            forName: NSScrollView.didEndLiveScrollNotification,
-            object: nil,
-            queue: .main
-        ) { _ in
-            MainActor.assumeIsolated {
-                ScrollActivityMonitor.shared.liveScrollEnded()
-            }
-        }
+        center.addObserver(self, selector: #selector(self.liveScrollStarted(_:)), name: NSScrollView.willStartLiveScrollNotification, object: nil)
+        center.addObserver(self, selector: #selector(self.liveScrollContinued(_:)), name: NSScrollView.didLiveScrollNotification, object: nil)
+        center.addObserver(self, selector: #selector(self.liveScrollEnded(_:)), name: NSScrollView.didEndLiveScrollNotification, object: nil)
     }
 
     /// Call once at launch so the observers exist before the first scroll.
@@ -54,13 +45,25 @@ final class ScrollActivityMonitor {
         !hovering || !self.isScrolling
     }
 
-    private func liveScrollStarted() {
-        self.liveScrollCount += 1
-        self.isScrolling = true
+    @objc private func liveScrollStarted(_ notification: Notification) {
+        guard let scrollView = notification.object as? NSScrollView else { return }
+        self.activeScrollViews[ObjectIdentifier(scrollView)] = Date()
     }
 
-    private func liveScrollEnded() {
-        self.liveScrollCount = max(0, self.liveScrollCount - 1)
-        self.isScrolling = self.liveScrollCount > 0
+    @objc private func liveScrollContinued(_ notification: Notification) {
+        guard let scrollView = notification.object as? NSScrollView else { return }
+        let identifier = ObjectIdentifier(scrollView)
+        guard self.activeScrollViews[identifier] != nil else { return }
+        self.activeScrollViews[identifier] = Date()
+    }
+
+    @objc private func liveScrollEnded(_ notification: Notification) {
+        guard let scrollView = notification.object as? NSScrollView else { return }
+        self.activeScrollViews.removeValue(forKey: ObjectIdentifier(scrollView))
+    }
+
+    private func removeStaleScrolls() {
+        let cutoff = Date().addingTimeInterval(-self.staleInterval)
+        self.activeScrollViews = self.activeScrollViews.filter { $0.value > cutoff }
     }
 }

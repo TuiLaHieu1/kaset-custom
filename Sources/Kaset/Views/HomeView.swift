@@ -208,20 +208,28 @@ struct HomeView: View {
 
     // MARK: - Image Prefetching
 
-    private static let thumbnailDisplaySize = CGSize(width: 160, height: 160)
+    private static let squareThumbnailSize = CGSize(width: 160, height: 160)
+    private static let videoThumbnailSize = CGSize(width: 284, height: 160)
 
     private func prefetchImagesAsync(for section: HomeSection) async {
         // Early exit if task is cancelled
         guard !Task.isCancelled else { return }
 
-        let urls = section.items.prefix(6).compactMap { $0.thumbnailURL?.highQualityThumbnailURL }
-        guard !urls.isEmpty else { return }
-
-        await ImageCache.shared.prefetch(
-            urls: urls,
-            targetSize: Self.thumbnailDisplaySize,
-            maxConcurrent: 2
-        )
+        let items = Array(section.items.prefix(6))
+        let squareURLs = items.filter { !$0.isVideoSong }.compactMap { $0.thumbnailURL?.highQualityThumbnailURL }
+        let videoURLs = items.filter(\.isVideoSong).compactMap { $0.thumbnailURL?.highQualityThumbnailURL }
+        await withTaskGroup(of: Void.self) { group in
+            if !squareURLs.isEmpty {
+                group.addTask {
+                    await ImageCache.shared.prefetch(urls: squareURLs, targetSize: Self.squareThumbnailSize, maxConcurrent: 2)
+                }
+            }
+            if !videoURLs.isEmpty {
+                group.addTask {
+                    await ImageCache.shared.prefetch(urls: videoURLs, targetSize: Self.videoThumbnailSize, maxConcurrent: 2)
+                }
+            }
+        }
     }
 
     // MARK: - Actions

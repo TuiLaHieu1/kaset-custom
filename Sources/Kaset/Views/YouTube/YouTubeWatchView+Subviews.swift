@@ -229,6 +229,7 @@ struct YouTubeWatchAmbientBackdropLeaf: View {
             thumbnailURL: self.thumbnailURL,
             style: self.style,
             liveFraction: self.liveFraction,
+            isPlaybackActive: self.youtubePlayer.currentVideo?.videoId == self.videoId && self.youtubePlayer.isPlaying,
             storyboardSpec: self.storyboardSpec
         )
     }

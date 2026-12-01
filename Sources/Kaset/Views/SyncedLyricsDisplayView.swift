@@ -45,18 +45,6 @@ struct SyncedLyricsDisplayView: View {
                 .padding(.horizontal, self.isFullScreen ? 32 : 20)
             }
             .scrollIndicators(.hidden)
-            .mask(
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black, location: 0.08),
-                        .init(color: .black, location: 0.92),
-                        .init(color: .clear, location: 1.0),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
             .task(id: self.currentLineIndex) {
                 guard let currentLineIndex = self.currentLineIndex,
                       self.lyrics.lines.indices.contains(currentLineIndex)
@@ -125,7 +113,6 @@ struct SyncedLineView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(self.overallOpacity)
-            .blur(radius: self.blurRadius)
             .scaleEffect(self.scale)
             .multilineTextAlignment(.leading)
             .lineLimit(nil)
@@ -142,19 +129,7 @@ struct SyncedLineView: View {
     }
 
     private var primaryFont: Font {
-        if self.isFullScreen {
-            if self.status == .current {
-                .system(size: 40, weight: .bold, design: .default)
-            } else {
-                .system(size: 32, weight: .bold, design: .default)
-            }
-        } else {
-            if self.status == .current {
-                .system(size: 22, weight: .bold, design: .default)
-            } else {
-                .system(size: 17, weight: .semibold, design: .default)
-            }
-        }
+        self.isFullScreen ? .system(size: 36, weight: .bold) : .system(size: 20, weight: .semibold)
     }
 
     private var romanizedFont: Font {
@@ -206,14 +181,6 @@ struct SyncedLineView: View {
             } else {
                 self.status == .previous ? 0.6 : 0.4
             }
-        }
-    }
-
-    private var blurRadius: CGFloat {
-        if self.isFullScreen {
-            (self.status == .current || self.isHovered) ? 0 : 1.2
-        } else {
-            (self.status == .current || self.isHovered) ? 0 : 0.5
         }
     }
 

@@ -78,3 +78,4 @@ What becomes easier or more difficult because of this change?
 | [0041](0041-non-destructive-session-loss.md) | Non-destructive session loss | Accepted |
 | [0042](0042-manual-updates-for-personal-builds.md) | Manual Updates for Personal Builds | Accepted |
 | [0043](0043-inline-youtube-fullscreen.md) | YouTube Full Screen in the Main Window | Accepted |
+| [0044](0044-scroll-image-work-budget.md) | Bound image work during scrolling | Accepted |

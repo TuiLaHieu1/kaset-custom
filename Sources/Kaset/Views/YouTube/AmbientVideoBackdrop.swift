@@ -27,6 +27,8 @@ struct AmbientVideoBackdrop: View {
     /// 0…1 playback position for `.live` crossfade; `nil` when this video is
     /// not the one actively playing (the parent guards `duration > 0`).
     var liveFraction: Double?
+    /// Pause drift while playback or the application is inactive.
+    var isPlaybackActive = true
     /// YouTube storyboard spec for fine-grained `.live` color. When present,
     /// its sprite-sheet cells replace the coarse 3-still source. `nil` until the
     /// player publishes it (or unavailable).
@@ -46,14 +48,14 @@ struct AmbientVideoBackdrop: View {
     /// regardless of how the async fetches interleave.
     @State private var loadedVideoId: String?
     @State private var lowPowerModeEnabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var applicationIsActive = NSApp.isActive
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// Slow ambient drift does not need display-link cadence. Eight samples per
-    /// second keeps the large blurred blobs moving smoothly enough while cutting
-    /// steady-state invalidations substantially compared with `.animation`.
+    /// second limits redraws while playback and the app are active.
     nonisolated static let animatedTimelineInterval: TimeInterval = 1.0 / 8.0
 
     // MARK: Body
@@ -77,6 +79,12 @@ struct AmbientVideoBackdrop: View {
         .animation(.easeInOut(duration: 0.5), value: style)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSProcessInfoPowerStateDidChange)) { _ in
             self.lowPowerModeEnabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            self.applicationIsActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            self.applicationIsActive = false
         }
         .task(id: self.loadKey) {
             await self.load()
@@ -122,7 +130,7 @@ struct AmbientVideoBackdrop: View {
     private var ambientContent: some View {
         GeometryReader { geo in
             let style = self.effectiveStyle
-            if style == .soft || self.reduceMotion {
+            if style == .soft || self.reduceMotion || !self.isPlaybackActive || !self.applicationIsActive {
                 self.auroraLayer(size: geo.size, time: nil)
             } else {
                 TimelineView(.periodic(from: .now, by: Self.animatedTimelineInterval)) { timeline in
@@ -282,9 +290,9 @@ struct AmbientVideoBackdrop: View {
         // this view instance is reused). Guarded by cancellation so a superseded
         // load never clobbers the current one.
         let resolved: (palette: ColorExtractor.ColorPalette, swatches: [Color])? = if let url = self.thumbnailURL ?? self.fallbackThumbnailURL {
-            // Same URL + size the watch poster already fetches → warm cache hit,
-            // no second network download.
-            await Self.loadPaletteAndSwatches(url: url, size: CGSize(width: 1280, height: 720))
+            // Palette extraction needs only a tiny decoded image; the cache can
+            // reuse raw bytes fetched for the larger watch poster.
+            await Self.loadPaletteAndSwatches(url: url, size: CGSize(width: 64, height: 64))
         } else {
             nil
         }

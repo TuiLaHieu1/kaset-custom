@@ -3,9 +3,8 @@ import Foundation
 
 /// Pure helpers shared by Kaset's InnerTube clients (YouTube Music and YouTube).
 ///
-/// Kept deliberately small: `YTMusicClient` is not refactored onto this to
-/// avoid touching the proven music path; `YouTubeClient` composes these from
-/// day one.
+/// Kept deliberately small so the clients retain their separate authentication
+/// policies while sharing pure calculations with the same inputs.
 enum InnerTubeSupport {
     /// Computes the `SAPISIDHASH` authorization value for an InnerTube request.
     ///
