@@ -578,21 +578,24 @@ extension SingletonPlayerWebView {
 
             function attachVideoListeners() {
                 var v = document.querySelector('video');
-                if (!v || v.__kasetAudioQualityAttached) return;
+                if (!v || v.__kasetAudioQualityAttached) return false;
                 v.__kasetAudioQualityAttached = true;
                 ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'emptied']
                     .forEach(function(eventName) {
                         v.addEventListener(eventName, scheduleApply);
                     });
+                return true;
             }
 
             attachVideoListeners();
 
             try {
+                var target = document.querySelector('ytmusic-player, #movie_player') || document.body || document.documentElement;
                 new MutationObserver(function() {
-                    attachVideoListeners();
-                    scheduleApply();
-                }).observe(document.documentElement, { childList: true, subtree: true });
+                    if (attachVideoListeners()) {
+                        scheduleApply();
+                    }
+                }).observe(target, { childList: true, subtree: true });
             } catch (e) {}
         })();
         """

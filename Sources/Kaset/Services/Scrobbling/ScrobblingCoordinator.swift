@@ -190,13 +190,14 @@ final class ScrobblingCoordinator {
     /// Re-arms observation for playback fields, avoiding an independent app-lifetime polling timer.
     private func observePlayerStateChanges(generation: Int) {
         guard self.isMonitoring(generation: generation) else { return }
+        let shouldObserveProgress = self.hasAnyEnabledConnectedService && self.playerService.isPlaying
 
         withObservationTracking {
             _ = self.playerService.currentTrack?.videoId
             _ = self.playerService.currentTrack?.title
             _ = self.playerService.currentTrack?.artistsDisplay
             _ = self.playerService.isPlaying
-            _ = self.playerService.progress
+            if shouldObserveProgress { _ = self.playerService.progress }
             _ = self.playerService.duration
             _ = self.playerService.playbackStateVideoId
             _ = self.playerService.playbackStateObservationSequence
@@ -891,10 +892,7 @@ final class ScrobblingCoordinator {
                 self.logger.error("\(service.serviceName) flush failed with unexpected error: \(error.localizedDescription)")
             }
         }
-
         // Only mark accepted tracks as completed; rejected tracks remain in the queue for retry.
-        if !acceptedIds.isEmpty {
-            self.queue.markCompleted(acceptedIds)
-        }
+        if !acceptedIds.isEmpty { self.queue.markCompleted(acceptedIds) }
     }
 }

@@ -122,6 +122,7 @@ struct SyncedLineView: View {
         .animation(self.animation, value: self.status)
         .animation(self.animation, value: self.isHovered)
         .onHover { hovering in
+            guard ScrollActivityMonitor.shared.allowsHover(hovering) else { return }
             self.isHovered = hovering
         }
         .pointerStyle(.link)
@@ -134,17 +135,9 @@ struct SyncedLineView: View {
 
     private var romanizedFont: Font {
         if self.isFullScreen {
-            if self.status == .current {
-                .system(size: 22, weight: .medium, design: .default)
-            } else {
-                .system(size: 18, weight: .regular, design: .default)
-            }
+            .system(size: 20, weight: .medium, design: .default)
         } else {
-            if self.status == .current {
-                .system(size: 15, weight: .regular, design: .default)
-            } else {
-                .system(size: 13, weight: .regular, design: .default)
-            }
+            .system(size: 14, weight: .regular, design: .default)
         }
     }
 

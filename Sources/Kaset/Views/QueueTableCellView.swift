@@ -371,9 +371,7 @@ class WaveformView: NSView {
         }
     }
 
-    private var timer: Timer?
     private var bars: [CALayer] = []
-    private var startTime: CFTimeInterval = 0
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -414,50 +412,40 @@ class WaveformView: NSView {
             self.startAnimation()
         } else {
             self.stopAnimation()
-            for bar in self.bars {
-                bar.frame.size.height = 8
-                bar.frame.origin.y = (self.bounds.height - 8) / 2
-            }
         }
     }
 
     private func startAnimation() {
-        guard self.timer == nil else { return }
+        let durations: [CFTimeInterval] = [0.45, 0.6, 0.38]
+        let minScales: [CGFloat] = [0.35, 0.25, 0.4]
+        let maxScales: [CGFloat] = [1.0, 1.15, 0.85]
+        let barHeight: CGFloat = 11
 
-        self.startTime = CACurrentMediaTime()
+        for (index, bar) in self.bars.enumerated() {
+            let xPos = CGFloat(index) * 5 + 2
+            bar.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            bar.frame = CGRect(x: xPos, y: (self.bounds.height - barHeight) / 2, width: 3, height: barHeight)
 
-        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.updateBars()
+            if bar.animation(forKey: "waveform") == nil {
+                let anim = CABasicAnimation(keyPath: "transform.scale.y")
+                anim.fromValue = minScales[index]
+                anim.toValue = maxScales[index]
+                anim.duration = durations[index]
+                anim.autoreverses = true
+                anim.repeatCount = .infinity
+                anim.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                bar.add(anim, forKey: "waveform")
             }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
     private func stopAnimation() {
-        self.timer?.invalidate()
-        self.timer = nil
-    }
-
-    private func updateBars() {
-        guard self.isAnimating else { return }
-
-        let elapsed = CACurrentMediaTime() - self.startTime
-        let barHeights: [CGFloat] = [
-            4 + 8 * CGFloat(abs(sin(elapsed * 4))),
-            4 + 10 * CGFloat(abs(sin(elapsed * 3 + 1))),
-            4 + 6 * CGFloat(abs(sin(elapsed * 5 + 2))),
-        ]
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for (i, bar) in self.bars.enumerated() {
-            let height = min(barHeights[i], self.bounds.height)
-            bar.frame.size.height = height
-            bar.frame.origin.y = (self.bounds.height - height) / 2
+        for bar in self.bars {
+            bar.removeAnimation(forKey: "waveform")
+            bar.transform = CATransform3DIdentity
+            bar.frame.size.height = 8
+            bar.frame.origin.y = (self.bounds.height - 8) / 2
         }
-        CATransaction.commit()
     }
 
     isolated deinit {

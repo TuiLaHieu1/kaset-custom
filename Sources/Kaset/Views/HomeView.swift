@@ -217,7 +217,12 @@ struct HomeView: View {
 
         let items = Array(section.items.prefix(6))
         let squareURLs = items.filter { !$0.isVideoSong }.compactMap { $0.thumbnailURL?.highQualityThumbnailURL }
-        let videoURLs = items.filter(\.isVideoSong).compactMap { $0.thumbnailURL?.highQualityThumbnailURL }
+        let videoURLs = items.filter(\.isVideoSong).compactMap { item -> URL? in
+            if case let .song(song) = item {
+                return song.wideHighQualityThumbnailURL ?? song.thumbnailURL?.highQualityThumbnailURL
+            }
+            return item.thumbnailURL?.highQualityThumbnailURL
+        }
         await withTaskGroup(of: Void.self) { group in
             if !squareURLs.isEmpty {
                 group.addTask {

@@ -146,6 +146,24 @@ final class EqualizerService {
         self.installDefaultOutputDeviceListener()
     }
 
+    isolated deinit {
+        if self.isOutputListenerInstalled {
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(
+                AudioObjectID(kAudioObjectSystemObject),
+                &address,
+                nil,
+                Self.defaultOutputDeviceListener
+            )
+        }
+    }
+
+    private var isOutputListenerInstalled = false
+
     // MARK: - Output device tracking
 
     // Listener block invoked by Core Audio on its own callback queue
@@ -178,7 +196,9 @@ final class EqualizerService {
             nil,
             Self.defaultOutputDeviceListener
         )
-        if status != noErr {
+        if status == noErr {
+            self.isOutputListenerInstalled = true
+        } else {
             self.logger.warning("failed to listen for default-output changes: \(status)")
         }
     }

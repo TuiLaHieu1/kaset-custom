@@ -122,7 +122,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             context.coordinator.pendingIsPlaying = self.isPlaying
             return
         } else {
-            let entriesChanged = context.coordinator.entries != self.entries
+            let entriesChanged = !Self.areEntriesEquivalent(context.coordinator.entries, self.entries)
             context.coordinator.entries = self.entries
             context.coordinator.currentIndex = self.currentIndex
             context.coordinator.isPlaying = self.isPlaying
@@ -145,6 +145,23 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
                 }
             }
         }
+    }
+
+    private static func areEntriesEquivalent(_ lhs: [QueueEntry], _ rhs: [QueueEntry]) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        for (left, right) in zip(lhs, rhs) {
+            if left.id != right.id
+                || left.source != right.source
+                || left.song.videoId != right.song.videoId
+                || left.song.title != right.song.title
+                || left.song.artistsDisplay != right.song.artistsDisplay
+                || left.song.duration != right.song.duration
+                || left.song.thumbnailURL != right.song.thumbnailURL
+            {
+                return false
+            }
+        }
+        return true
     }
 
     func makeCoordinator() -> Coordinator {
