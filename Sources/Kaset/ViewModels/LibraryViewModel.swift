@@ -558,8 +558,14 @@ final class LibraryViewModel {
         self.librarySnapshot = snapshot
     }
 
+    private var loadTask: Task<Void, Never>?
+
     /// Loads library content (playlists, albums, artists, and podcasts).
     func load() async {
+        if let existingTask = self.loadTask {
+            await existingTask.value
+            return
+        }
         guard self.loadingState != .loading else { return }
 
         if self.loadingState != .loadingMore {
@@ -568,38 +574,45 @@ final class LibraryViewModel {
         let requestRevision = self.libraryStateRevision
         self.logger.info("Loading library content")
 
-        do {
-            let content = try await client.getLibraryContent()
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.loadTask = nil }
+            do {
+                let content = try await self.client.getLibraryContent()
 
-            if requestRevision != self.libraryStateRevision {
-                self.logger.debug("Discarding stale library load because local library state changed during the request")
-                await self.finishDiscardedLoad()
-                return
-            }
+                if requestRevision != self.libraryStateRevision {
+                    self.logger.debug("Discarding stale library load because local library state changed during the request")
+                    self.loadTask = nil
+                    await self.finishDiscardedLoad()
+                    return
+                }
 
-            self.applyLibraryContent(content)
-            self.loadingState = .loaded
-            self.logger.info(
-                "Loaded \(content.playlists.count) playlists, \(content.albums.count) albums, \(content.artists.count) artists, and \(content.podcastShows.count) podcasts"
-            )
-
-            if self.needsReloadAfterCurrentLoad {
-                self.needsReloadAfterCurrentLoad = false
-                self.loadingState = self.hasLibrarySnapshot ? .loadingMore : .idle
-                await self.load()
-            }
-        } catch is CancellationError {
-            // Task was cancelled (e.g., user navigated away) — reset to idle so it can retry
-            self.logger.debug("Library load cancelled")
-            self.loadingState = self.hasLibrarySnapshot ? .loaded : .idle
-        } catch {
-            self.logger.error("Failed to load library: \(error.localizedDescription)")
-            if self.hasLibrarySnapshot {
+                self.applyLibraryContent(content)
                 self.loadingState = .loaded
-            } else {
-                self.loadingState = .error(LoadingError(from: error))
+                self.logger.info(
+                    "Loaded \(content.playlists.count) playlists, \(content.albums.count) albums, \(content.artists.count) artists, and \(content.podcastShows.count) podcasts"
+                )
+
+                if self.needsReloadAfterCurrentLoad {
+                    self.needsReloadAfterCurrentLoad = false
+                    self.loadingState = self.hasLibrarySnapshot ? .loadingMore : .idle
+                    self.loadTask = nil
+                    await self.load()
+                }
+            } catch is CancellationError {
+                self.logger.debug("Library load cancelled")
+                self.loadingState = self.hasLibrarySnapshot ? .loaded : .idle
+            } catch {
+                self.logger.error("Failed to load library: \(error.localizedDescription)")
+                if self.hasLibrarySnapshot {
+                    self.loadingState = .loaded
+                } else {
+                    self.loadingState = .error(LoadingError(from: error))
+                }
             }
         }
+        self.loadTask = task
+        await task.value
     }
 
     /// Refreshes library content.

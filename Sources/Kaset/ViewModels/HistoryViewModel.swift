@@ -62,8 +62,14 @@ final class HistoryViewModel {
         self.playbackRefreshTask?.cancel()
     }
 
+    private var loadTask: Task<Void, Never>?
+
     /// Loads history content with fast initial load.
     func load() async {
+        if let existingTask = self.loadTask {
+            await existingTask.value
+            return
+        }
         guard self.loadingState != .loading,
               self.loadingState != .loadingMore
         else { return }
@@ -73,26 +79,36 @@ final class HistoryViewModel {
         self.loadingState = .loading
         self.logger.info("Loading history content")
 
-        do {
-            let response = try await self.client.getHistory()
-            guard generation == self.loadGeneration else { return }
-            self.initialSections = response.sections
-            self.sections = response.sections
-            self.hasMoreSections = self.client.hasMoreHistorySections
-            self.loadingState = .loaded
-            self.continuationsLoaded = 0
-            self.pendingContinuationSkips = 0
-            let sectionCount = self.sections.count
-            self.logger.info("History content loaded: \(sectionCount) sections")
-        } catch is CancellationError {
-            guard generation == self.loadGeneration else { return }
-            self.logger.debug("History load cancelled")
-            self.loadingState = .idle
-        } catch {
-            guard generation == self.loadGeneration else { return }
-            self.logger.error("Failed to load history: \(error.localizedDescription)")
-            self.loadingState = .error(LoadingError(from: error))
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                if generation == self.loadGeneration {
+                    self.loadTask = nil
+                }
+            }
+            do {
+                let response = try await self.client.getHistory()
+                guard generation == self.loadGeneration else { return }
+                self.initialSections = response.sections
+                self.sections = response.sections
+                self.hasMoreSections = self.client.hasMoreHistorySections
+                self.loadingState = .loaded
+                self.continuationsLoaded = 0
+                self.pendingContinuationSkips = 0
+                let sectionCount = self.sections.count
+                self.logger.info("History content loaded: \(sectionCount) sections")
+            } catch is CancellationError {
+                guard generation == self.loadGeneration else { return }
+                self.logger.debug("History load cancelled")
+                self.loadingState = .idle
+            } catch {
+                guard generation == self.loadGeneration else { return }
+                self.logger.error("Failed to load history: \(error.localizedDescription)")
+                self.loadingState = .error(LoadingError(from: error))
+            }
         }
+        self.loadTask = task
+        await task.value
     }
 
     /// Resets local history state, used when switching accounts.

@@ -27,6 +27,8 @@ final class TopSongsViewModel {
         self.songs = destination.songs
     }
 
+    private var loadTask: Task<Void, Never>?
+
     /// Loads all songs if a browse ID is available.
     func load() async {
         // If there's no browse ID, we already have all the songs
@@ -35,31 +37,41 @@ final class TopSongsViewModel {
             return
         }
 
+        if let existingTask = self.loadTask {
+            await existingTask.value
+            return
+        }
         guard self.loadingState != .loading else { return }
 
         self.loadingState = .loading
         self.logger.info("Loading all artist songs: \(browseId)")
 
-        do {
-            let allSongs = try await client.getArtistSongs(
-                browseId: browseId,
-                params: self.destination.songsParams
-            )
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.loadTask = nil }
+            do {
+                let allSongs = try await self.client.getArtistSongs(
+                    browseId: browseId,
+                    params: self.destination.songsParams
+                )
 
-            if !allSongs.isEmpty {
-                self.songs = allSongs
+                if !allSongs.isEmpty {
+                    self.songs = allSongs
+                }
+                self.loadingState = .loaded
+                let songCount = self.songs.count
+                self.logger.info("Loaded \(songCount) artist songs")
+            } catch is CancellationError {
+                self.logger.debug("Artist songs load cancelled")
+                self.loadingState = .loaded // Keep showing what we have
+            } catch {
+                let errorMessage = error.localizedDescription
+                self.logger.error("Failed to load artist songs: \(errorMessage)")
+                // Keep the songs we already have and just mark as loaded
+                self.loadingState = .loaded
             }
-            self.loadingState = .loaded
-            let songCount = self.songs.count
-            self.logger.info("Loaded \(songCount) artist songs")
-        } catch is CancellationError {
-            self.logger.debug("Artist songs load cancelled")
-            self.loadingState = .loaded // Keep showing what we have
-        } catch {
-            let errorMessage = error.localizedDescription
-            self.logger.error("Failed to load artist songs: \(errorMessage)")
-            // Keep the songs we already have and just mark as loaded
-            self.loadingState = .loaded
         }
+        self.loadTask = task
+        await task.value
     }
 }

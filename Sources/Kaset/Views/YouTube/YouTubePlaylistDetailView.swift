@@ -36,7 +36,7 @@ struct YouTubePlaylistDetailView: View {
             }
         }
         .navigationTitle(Text(self.viewModel.detail?.playlist.title ?? ""))
-        .task {
+        .task(id: ObjectIdentifier(self.viewModel)) {
             await self.viewModel.load()
         }
     }

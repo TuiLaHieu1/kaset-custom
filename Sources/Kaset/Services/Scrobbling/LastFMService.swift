@@ -155,8 +155,13 @@ final class LastFMService: ScrobbleServiceProtocol {
         }
 
         let bodyData = try JSONSerialization.data(withJSONObject: body)
-        let response = try await self.postJSON(endpoint: "nowplaying", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
-        try self.checkForErrors(response)
+        do {
+            let response = try await self.postJSON(endpoint: "nowplaying", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
+            try self.checkForErrors(response)
+        } catch {
+            self.invalidateSessionIfExpired(error)
+            throw error
+        }
 
         self.logger.debug("Now playing: \(track.title) by \(track.artist)")
     }
@@ -192,13 +197,31 @@ final class LastFMService: ScrobbleServiceProtocol {
         ]
 
         let bodyData = try JSONSerialization.data(withJSONObject: body)
-        let response = try await self.postJSON(endpoint: "scrobble", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
-        try self.checkForErrors(response)
+        let response: [String: Any]
+        do {
+            response = try await self.postJSON(endpoint: "scrobble", bodyData: bodyData, baseURL: self.requireWorkerBaseURL())
+            try self.checkForErrors(response)
+        } catch {
+            self.invalidateSessionIfExpired(error)
+            throw error
+        }
 
         self.logger.info("Scrobbled \(tracks.count) track(s)")
 
         // Parse response to build results
         return Self.parseScrobbleResponse(response, tracks: tracks)
+    }
+
+    private func invalidateSessionIfExpired(_ error: Error) {
+        if case ScrobbleError.sessionExpired = error {
+            self.sessionKey = nil
+            self.credentialStore.removeLastFMCredentials()
+            self.authState = .error(error.localizedDescription)
+        } else if case ScrobbleError.invalidCredentials = error {
+            self.sessionKey = nil
+            self.credentialStore.removeLastFMCredentials()
+            self.authState = .error(error.localizedDescription)
+        }
     }
 
     /// Validates the current session key with Last.fm.

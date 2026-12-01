@@ -39,30 +39,41 @@ final class ArtistDetailViewModel {
         self.libraryViewModel = libraryViewModel
     }
 
+    private var loadTask: Task<Void, Never>?
+
     /// Loads the artist details including songs and albums.
     func load() async {
+        if let existingTask = self.loadTask {
+            await existingTask.value
+            return
+        }
         guard self.loadingState != .loading else { return }
 
         self.loadingState = .loading
         let artistName = self.artist.name
         self.logger.info("Loading artist: \(artistName)")
 
-        do {
-            var detail = try await client.getArtist(id: self.artist.id)
-            detail = self.mergedArtistDetail(detail)
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.loadTask = nil }
+            do {
+                var detail = try await self.client.getArtist(id: self.artist.id)
+                detail = self.mergedArtistDetail(detail)
 
-            self.artistDetail = detail
-            self.loadingState = .loaded
-            let songCount = detail.songs.count
-            self.logger.info("Artist loaded: \(songCount) songs")
-        } catch is CancellationError {
-            // Task was cancelled (e.g., user navigated away) — reset to idle so it can retry
-            self.logger.debug("Artist detail load cancelled")
-            self.loadingState = .idle
-        } catch {
-            self.logger.error("Failed to load artist: \(error.localizedDescription)")
-            self.loadingState = .error(LoadingError(from: error))
+                self.artistDetail = detail
+                self.loadingState = .loaded
+                let songCount = detail.songs.count
+                self.logger.info("Artist loaded: \(songCount) songs")
+            } catch is CancellationError {
+                self.logger.debug("Artist detail load cancelled")
+                self.loadingState = .idle
+            } catch {
+                self.logger.error("Failed to load artist: \(error.localizedDescription)")
+                self.loadingState = .error(LoadingError(from: error))
+            }
         }
+        self.loadTask = task
+        await task.value
     }
 
     /// Refreshes the artist details.

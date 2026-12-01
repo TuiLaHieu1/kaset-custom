@@ -242,6 +242,8 @@ final class YTMusicClient: YTMusicClientProtocol {
 
             self.logger.info("Personalized recommendations continuation loaded: \(additionalSections.count) sections, hasMore: \(hasMore)")
             return additionalSections
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Failed to fetch personalized recommendations continuation: \(error.localizedDescription)")
             self.personalizedRecommendationsContinuationToken = nil
@@ -342,6 +344,8 @@ final class YTMusicClient: YTMusicClientProtocol {
 
             self.logger.info("History continuation loaded: \(additionalSections.count) sections, hasMore: \(hasMore)")
             return additionalSections
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Failed to fetch history continuation: \(error.localizedDescription)")
             self.continuationTokens[.history] = nil
@@ -399,6 +403,8 @@ final class YTMusicClient: YTMusicClientProtocol {
 
             self.logger.info("Podcasts continuation loaded: \(additionalSections.count) sections, hasMore: \(hasMore)")
             return additionalSections
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Failed to fetch podcasts continuation: \(error.localizedDescription)")
             self.continuationTokens[.podcasts] = nil
@@ -777,6 +783,8 @@ final class YTMusicClient: YTMusicClientProtocol {
                 dedicated: dedicatedPlaylists,
                 fallback: fallbackPlaylists
             )
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Library playlists endpoint failed, falling back to landing preview: \(error.localizedDescription)")
             return fallbackPlaylists
@@ -887,6 +895,8 @@ final class YTMusicClient: YTMusicClientProtocol {
             }
 
             self.logger.warning("Library corpus artists endpoint returned no artists, falling back to landing preview")
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Library corpus artists endpoint failed, falling back to landing preview: \(error.localizedDescription)")
         }
@@ -903,6 +913,8 @@ final class YTMusicClient: YTMusicClientProtocol {
                 ttl: APICache.TTL.library
             )
             return PlaylistParser.parseUploadedSongsPlaylist(uploadedTracksData)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Uploaded songs endpoint failed, hiding uploads tile: \(error.localizedDescription)")
             return nil
@@ -981,6 +993,8 @@ final class YTMusicClient: YTMusicClientProtocol {
 
             self.logger.info("Liked songs continuation loaded: \(response.songs.count) songs, hasMore: \(hasMore)")
             return response
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             self.logger.warning("Failed to fetch liked songs continuation: \(error.localizedDescription)")
             self.likedSongsContinuationToken = nil

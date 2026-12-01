@@ -18,6 +18,7 @@ final class YouTubeChannelViewModel {
 
     let client: any YouTubeClientProtocol
     private let logger = DiagnosticsLogger.api
+    private var loadTask: Task<Void, Never>?
 
     init(channelId: String, client: any YouTubeClientProtocol) {
         self.channelId = channelId
@@ -25,24 +26,38 @@ final class YouTubeChannelViewModel {
     }
 
     func load() async {
+        if case .loaded = self.loadingState { return }
+        if let existingTask = self.loadTask {
+            await existingTask.value
+            return
+        }
+
         self.loadGeneration += 1
         let generation = self.loadGeneration
         self.loadingState = .loading
-        do {
-            let detail = try await self.client.getChannel(channelId: self.channelId)
-            guard generation == self.loadGeneration else { return }
-            self.detail = detail
-            self.loadingState = .loaded
-        } catch {
-            guard generation == self.loadGeneration else { return }
-            // A cancelled load (view went away mid-flight) is not an
-            // error; reset so the next task run reloads.
-            if error is CancellationError {
-                self.loadingState = .idle
-                return
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                if generation == self.loadGeneration {
+                    self.loadTask = nil
+                }
             }
-            self.logger.error("Failed to load YouTube channel: \(error.localizedDescription)")
-            self.loadingState = .error(LoadingError(from: error))
+            do {
+                let detail = try await self.client.getChannel(channelId: self.channelId)
+                guard generation == self.loadGeneration else { return }
+                self.detail = detail
+                self.loadingState = .loaded
+            } catch is CancellationError {
+                guard generation == self.loadGeneration else { return }
+                self.loadingState = .idle
+            } catch {
+                guard generation == self.loadGeneration else { return }
+                self.logger.error("Failed to load YouTube channel: \(error.localizedDescription)")
+                self.loadingState = .error(LoadingError(from: error))
+            }
         }
+        self.loadTask = task
+        await task.value
     }
 }

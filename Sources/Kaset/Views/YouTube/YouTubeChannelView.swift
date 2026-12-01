@@ -36,7 +36,7 @@ struct YouTubeChannelView: View {
             }
         }
         .navigationTitle(Text(self.viewModel.detail?.channel.name ?? ""))
-        .task {
+        .task(id: ObjectIdentifier(self.viewModel)) {
             await self.viewModel.load()
         }
     }

@@ -45,11 +45,9 @@ struct PodcastsView: View {
             PlayerBar()
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }
-        .onAppear {
+        .task(id: ObjectIdentifier(self.viewModel)) {
             if self.viewModel.loadingState == .idle {
-                Task {
-                    await self.viewModel.load()
-                }
+                await self.viewModel.load()
             }
         }
         .refreshable {
@@ -303,7 +301,7 @@ struct PodcastShowView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PlayerBar()
         }
-        .task {
+        .task(id: self.show.id) {
             await self.loadShow()
         }
         .alert(
@@ -458,6 +456,8 @@ struct PodcastShowView: View {
             self.continuationToken = showDetail.continuationToken
             self.isSubscribed = showDetail.isSubscribed
             self.loadingState = .loaded
+        } catch is CancellationError {
+            self.loadingState = .idle
         } catch {
             DiagnosticsLogger.api.error("Failed to load podcast show: \(error.localizedDescription)")
             self.loadingState = .error(LoadingError(from: error))
