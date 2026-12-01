@@ -58,3 +58,13 @@
 "Exit Full Screen" = "Exit Full Screen";
 "Full Screen (F)" = "Full Screen (F)";
 "Exit Full Screen (Esc / F)" = "Exit Full Screen (Esc / F)";
+
+// Additional interface actions
+"More Actions" = "More Actions";
+"Jump to chapter: %@, %@" = "Jump to chapter: %1$@, %2$@";
+"Edit Queue" = "Edit Queue";
+"Compact Queue" = "Compact Queue";
+"Switch to Music" = "Switch to Music";
+"Full Screen Player" = "Full Screen Player";
+"Full Screen Player (F)" = "Full Screen Player (F)";
+"Exit Full Screen Player" = "Exit Full Screen Player";

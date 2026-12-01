@@ -42,6 +42,11 @@ final class MoodsAndGenresViewModel {
 
         do {
             let response = try await client.getMoodsAndGenres()
+            guard generation == self.loadGeneration else { return }
+            guard !Task.isCancelled else {
+                self.loadingState = .idle
+                return
+            }
             self.sections = response.sections
             self.hasMoreSections = self.client.hasMoreMoodsAndGenresSections
             self.loadingState = .loaded
@@ -70,9 +75,11 @@ final class MoodsAndGenresViewModel {
         self.isLoadingMoreSections = true
         self.loadingState = .loadingMore
         defer {
-            self.isLoadingMoreSections = false
-            if self.loadingState == .loadingMore {
-                self.loadingState = .loaded
+            if generation == self.loadGeneration {
+                self.isLoadingMoreSections = false
+                if self.loadingState == .loadingMore {
+                    self.loadingState = .loaded
+                }
             }
             self.resumeContinuationWaiters()
         }
@@ -89,8 +96,10 @@ final class MoodsAndGenresViewModel {
                 self.hasMoreSections = false
             }
         } catch is CancellationError {
+            guard generation == self.loadGeneration else { return }
             self.logger.debug("Moods and genres continuation load cancelled")
         } catch {
+            guard generation == self.loadGeneration else { return }
             self.logger.warning("Moods and genres continuation load failed: \(error.localizedDescription)")
         }
     }

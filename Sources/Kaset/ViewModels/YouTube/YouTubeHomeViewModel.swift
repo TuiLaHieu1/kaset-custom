@@ -589,7 +589,13 @@ final class YouTubeHomeViewModel {
     func loadMore() async {
         guard self.loadingState == .loaded, self.hasMoreVideos else { return }
 
+        let generation = self.loadGeneration
         self.loadingState = .loadingMore
+        defer {
+            if generation == self.loadGeneration, self.loadingState == .loadingMore {
+                self.loadingState = .loaded
+            }
+        }
         do {
             // A continuation page can filter to nothing (all its videos already
             // appear in the grid or in a shelf rail) while more pages remain.
@@ -598,10 +604,13 @@ final class YouTubeHomeViewModel {
             // until at least one new video lands or the feed is exhausted. The
             // bound is a defensive backstop against a pathological feed.
             for _ in 0 ..< Self.maxEmptyContinuationPages {
+                guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 guard let feed = try await client.getHomeFeedContinuation() else {
+                    guard generation == self.loadGeneration, !Task.isCancelled else { return }
                     self.hasMoreVideos = false
                     break
                 }
+                guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 var existing = Set(self.videos.map(\.videoId))
                 // Skip videos already in the grid and any that belong to a
                 // titled shelf rail (consistent with the first page).
@@ -616,8 +625,10 @@ final class YouTubeHomeViewModel {
                     break
                 }
             }
+            guard generation == self.loadGeneration, !Task.isCancelled else { return }
             self.loadingState = .loaded
         } catch {
+            guard generation == self.loadGeneration else { return }
             // A cancelled page load is not an error; allow retrying.
             if error is CancellationError {
                 self.loadingState = .loaded

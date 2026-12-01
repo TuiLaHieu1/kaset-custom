@@ -72890,6 +72890,94 @@
           }
         }
       }
+    },
+    "More Actions": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Actions"
+          }
+        }
+      }
+    },
+    "Jump to chapter: %@, %@": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jump to chapter: %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Edit Queue": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Queue"
+          }
+        }
+      }
+    },
+    "Compact Queue": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact Queue"
+          }
+        }
+      }
+    },
+    "Switch to Music": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Music"
+          }
+        }
+      }
+    },
+    "Full Screen Player": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full Screen Player"
+          }
+        }
+      }
+    },
+    "Full Screen Player (F)": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full Screen Player (F)"
+          }
+        }
+      }
+    },
+    "Exit Full Screen Player": {
+      "comment": "Interface action. Untranslated locales fall back to English.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit Full Screen Player"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

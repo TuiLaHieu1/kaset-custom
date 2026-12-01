@@ -469,8 +469,8 @@ extension PlaylistDetailViewModel {
     }
 
     /// Starts the next page when a row within the last few loaded tracks appears.
-    /// The page request belongs to the view model, not the row: a row `.task` is cancelled
-    /// when the row scrolls away, and `loadMore`'s cancellation handler discards the page.
+    /// The page request belongs to the view model, not the row: a row `.task` can be
+    /// cancelled when it scrolls away without cancelling the shared page request.
     func loadMoreIfNeeded(appearingAt index: Int) {
         guard self.hasMore, index >= (self.playlistDetail?.tracks.count ?? 0) - 3 else { return }
         Task { await self.loadMore() }
@@ -489,7 +489,12 @@ extension PlaylistDetailViewModel {
             _ = await self.loadMoreBatch(generation: generation)
         } onCancel: {
             Task { @MainActor in
-                if self.isCurrentLoadGeneration(generation), self.loadingState == .loadingMore {
+                // A manual page cancellation should discard its result. When a full
+                // drain owns the page, leave that shared request and generation intact.
+                if self.fullLoadTask == nil,
+                   self.isCurrentLoadGeneration(generation),
+                   self.loadingState == .loadingMore
+                {
                     self.loadGeneration += 1
                     self.loadingState = .loaded
                 }

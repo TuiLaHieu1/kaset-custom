@@ -111,15 +111,23 @@ final class YouTubeSubscriptionsViewModel {
     func loadMore() async {
         guard self.loadingState == .loaded, let continuation = self.continuation else { return }
 
+        let generation = self.loadGeneration
         self.loadingState = .loadingMore
+        defer {
+            if generation == self.loadGeneration, self.loadingState == .loadingMore {
+                self.loadingState = .loaded
+            }
+        }
         do {
             let feed = try await client.getPrivateFeedContinuation(continuation: continuation)
+            guard generation == self.loadGeneration, !Task.isCancelled else { return }
             let existing = Set(self.videos.map(\.videoId))
             self.videos.append(contentsOf: feed.videos.filter { !existing.contains($0.videoId) })
             self.continuation = feed.continuation
             self.paginationTrigger += 1
             self.loadingState = .loaded
         } catch {
+            guard generation == self.loadGeneration else { return }
             // A cancelled page load is not an error; allow retrying.
             if error is CancellationError {
                 self.loadingState = .loaded
