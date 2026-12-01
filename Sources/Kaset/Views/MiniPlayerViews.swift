@@ -203,6 +203,8 @@ struct MiniPlayerWindow: View {
                 .opacity(self.showsCommandPill ? 1 : 0)
                 .blur(radius: self.showsCommandPill ? 0 : 5)
                 .scaleEffect(self.showsCommandPill ? 1 : 0.96, anchor: .topTrailing)
+                .allowsHitTesting(self.showsCommandPill)
+                .accessibilityHidden(!self.showsCommandPill)
                 .animation(AppAnimation.snappy, value: self.showsCommandPill)
         }
         .padding(.top, Self.Layout.chromeTopInset)
@@ -274,6 +276,8 @@ struct MiniPlayerWindow: View {
             .padding(.bottom, 16)
             .shadow(color: .black.opacity(0.82), radius: 3, y: 1)
             .opacity(self.isHovering ? 1 : 0)
+            .allowsHitTesting(self.isHovering)
+            .accessibilityHidden(!self.isHovering)
             .animation(AppAnimation.quick, value: self.isHovering)
         }
     }
@@ -434,6 +438,8 @@ struct MiniPlayerWindow: View {
             .opacity(self.isHovering ? 1 : 0)
             .blur(radius: self.isHovering ? 0 : 4)
             .scaleEffect(self.isHovering ? 1 : 0.97)
+            .allowsHitTesting(self.isHovering)
+            .accessibilityHidden(!self.isHovering)
             .animation(AppAnimation.snappy, value: self.isHovering)
     }
 

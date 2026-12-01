@@ -56,6 +56,14 @@ final class BiquadFilter {
     private var rightZ1: Double = 0
     private var rightZ2: Double = 0
 
+    /// Clears delay-line state (`z^-1`, `z^-2`) when restarting the audio engine.
+    func resetState() {
+        self.leftZ1 = 0
+        self.leftZ2 = 0
+        self.rightZ1 = 0
+        self.rightZ2 = 0
+    }
+
     // MARK: - Coefficient setters (call from main thread)
 
     /// Updates coefficients for a peaking EQ section.
@@ -242,7 +250,10 @@ final class BiquadFilter {
 
     private static func commonTerms(frequency: Float, gainDB: Float, sampleRate: Float) -> CommonTerms? {
         guard sampleRate > 0, frequency > 0 else { return nil }
-        let omega = 2 * Double.pi * Double(frequency) / Double(sampleRate)
+        // Clamp below Nyquist so 15 kHz bands on 16/24 kHz Bluetooth HFP outputs
+        // never push omega past pi and flip poles outside the unit circle.
+        let clampedFrequency = min(Double(frequency), Double(sampleRate) * 0.49)
+        let omega = 2 * Double.pi * clampedFrequency / Double(sampleRate)
         return CommonTerms(
             capitalA: pow(10, Double(gainDB) / 40),
             cosOmega: cos(omega),

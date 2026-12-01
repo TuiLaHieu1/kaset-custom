@@ -2145,6 +2145,9 @@ final class YTMusicClient: YTMusicClientProtocol {
                 code: statusCode
             )
         case let .networkError(error):
+            if error is CancellationError {
+                throw error
+            }
             if let urlError = error as? URLError, urlError.code == .cancelled {
                 throw CancellationError()
             }
@@ -2214,6 +2217,8 @@ final class YTMusicClient: YTMusicClientProtocol {
             }
 
             return .success(data)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             return .networkError(error)
         }

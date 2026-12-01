@@ -4,7 +4,7 @@ import SwiftUI
 
 enum PlayerBarSliderVisuals {
     static let trackThickness: CGFloat = 4
-    static let hitOutset: CGFloat = 8
+    static let hitOutset: CGFloat = 4
     static let thumbDefaultDiameter: CGFloat = 10
     static let thumbHoverDiameter: CGFloat = 12
     static let thumbActiveDiameter: CGFloat = 14

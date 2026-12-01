@@ -93,6 +93,7 @@ struct MiniPlayerSeekSection: View {
             accessibilityValue: PlayerBarSeekController.formatTime(self.state.seekValue * self.playerService.duration),
             onEditingChanged: self.seekEditingChanged
         )
+        .accessibilityIdentifier(AccessibilityID.MiniPlayer.seekSlider)
     }
 
     private func seekEditingChanged(_ editing: Bool) {

@@ -784,6 +784,19 @@ private struct QueueSidePanelHeader: View {
             .accessibilityIdentifier(AccessibilityID.Queue.removeDuplicatesButton)
 
             Button {
+                self.playerService.toggleQueueDisplayMode()
+            } label: {
+                Image(systemName: "rectangle.compress.vertical")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "Compact Queue"))
+            .accessibilityLabel(String(localized: "Compact Queue"))
+
+            Button {
                 self.playerService.showQueue = false
             } label: {
                 Image(systemName: "xmark")

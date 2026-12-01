@@ -194,6 +194,9 @@ final class EqualizerAudioEngine: EqualizerAudioEngineProtocol {
         self.tapHelper.stop()
         self.renderFormat = nil
         self.isRunning = false
+        for filter in self.filters {
+            filter.resetState()
+        }
         // Reset so a stop/start cycle (e.g., after permission revoke) starts
         // the silence verifier with a clean slate.
         self.hasObservedAudio = false
@@ -243,6 +246,44 @@ final class EqualizerAudioEngine: EqualizerAudioEngineProtocol {
 
     // MARK: - Render (called on HAL I/O thread)
 
+    /// Validates mono non-interleaved buffers and returns the safe frame count,
+    /// or `nil` after passing through any unsupported interleaved layout safely.
+    private func validatedMonoFrameCount(
+        input: UnsafeMutableAudioBufferListPointer,
+        output: UnsafeMutableAudioBufferListPointer,
+        requestedFrames: UInt32
+    ) -> Int? {
+        let channelCount = min(input.count, output.count)
+        guard channelCount > 0, requestedFrames > 0 else { return nil }
+        let floatBytes = MemoryLayout<Float>.size
+        var safeFrames = Int(requestedFrames)
+        var requiresPassthrough = false
+        for channelIndex in 0 ..< channelCount {
+            let inBuf = input[channelIndex]
+            let outBuf = output[channelIndex]
+            if inBuf.mNumberChannels != 1 || outBuf.mNumberChannels != 1 {
+                requiresPassthrough = true
+            }
+            safeFrames = min(
+                safeFrames,
+                Int(inBuf.mDataByteSize) / floatBytes,
+                Int(outBuf.mDataByteSize) / floatBytes
+            )
+        }
+        if requiresPassthrough {
+            for channelIndex in 0 ..< channelCount {
+                let inBuf = input[channelIndex]
+                let outBuf = output[channelIndex]
+                let byteCount = min(Int(inBuf.mDataByteSize), Int(outBuf.mDataByteSize))
+                if byteCount > 0, let src = inBuf.mData, let dst = outBuf.mData {
+                    dst.copyMemory(from: src, byteCount: byteCount)
+                }
+            }
+            return nil
+        }
+        return safeFrames > 0 ? safeFrames : nil
+    }
+
     /// HAL I/O proc body. RT-thread: no allocations, no blocking.
     func performRender(
         inputBuffers: UnsafePointer<AudioBufferList>,
@@ -253,9 +294,14 @@ final class EqualizerAudioEngine: EqualizerAudioEngineProtocol {
             UnsafeMutablePointer(mutating: inputBuffers)
         )
         let mutableOutput = UnsafeMutableAudioBufferListPointer(outputBuffers)
-        let frames = Int(frameCount)
-
         let channelCount = min(mutableInput.count, mutableOutput.count)
+        guard let frames = self.validatedMonoFrameCount(
+            input: mutableInput,
+            output: mutableOutput,
+            requestedFrames: frameCount
+        ) else {
+            return
+        }
         for channelIndex in 0 ..< channelCount {
             guard let src = mutableInput[channelIndex].mData?
                 .bindMemory(to: Float.self, capacity: frames),
@@ -519,9 +565,11 @@ private func kasetEQIOProc(
         .takeUnretainedValue()
     // Derive frameCount from output buffer0's mDataByteSize (4 bytes/Float).
     let outList = UnsafeMutableAudioBufferListPointer(outOutputData)
-    let frames = outList.isEmpty
-        ? 0
-        : outList[0].mDataByteSize / UInt32(MemoryLayout<Float>.size)
+    let frames: UInt32 = if let firstBuffer = outList.first, firstBuffer.mNumberChannels > 0 {
+        firstBuffer.mDataByteSize / UInt32(MemoryLayout<Float>.size * Int(firstBuffer.mNumberChannels))
+    } else {
+        0
+    }
     engine.performRender(
         inputBuffers: inInputData,
         frameCount: frames,

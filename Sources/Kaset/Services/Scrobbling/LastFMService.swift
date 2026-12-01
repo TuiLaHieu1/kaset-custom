@@ -114,7 +114,7 @@ final class LastFMService: ScrobbleServiceProtocol {
             self.authPollingTask?.cancel()
             self.authPollingTask = Task { @MainActor [weak self] in
                 guard let self else { return }
-                await self.pollForSession(token: token)
+                await self.pollForSession(token: token, generation: generation)
             }
         } catch {
             // A superseded or disconnected attempt must not overwrite the newer state.
@@ -295,11 +295,11 @@ final class LastFMService: ScrobbleServiceProtocol {
     /// Maximum number of authorization polls (count); 60 × 2 s = 120 s total.
     private static let authPollMaxAttempts = 60
 
-    private func pollForSession(token: String) async {
+    private func pollForSession(token: String, generation: Int) async {
         let maxAttempts = Self.authPollMaxAttempts
         var attempts = 0
 
-        while !Task.isCancelled, attempts < maxAttempts {
+        while !Task.isCancelled, generation == self.authGeneration, attempts < maxAttempts {
             attempts += 1
 
             do {
@@ -309,14 +309,25 @@ final class LastFMService: ScrobbleServiceProtocol {
                 return
             }
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == self.authGeneration else { return }
 
             do {
                 let url = try self.requireWorkerBaseURL()
                     .appendingPathComponent("auth/session")
                     .appending(queryItems: [URLQueryItem(name: "token", value: token)])
 
-                let (data, _) = try await self.session.data(from: url)
+                let (data, httpResponse) = try await self.session.data(from: url)
+                guard !Task.isCancelled, generation == self.authGeneration else { return }
+
+                if let response = httpResponse as? HTTPURLResponse,
+                   !(200 ... 299).contains(response.statusCode)
+                {
+                    if response.statusCode == 401 || response.statusCode == 403 {
+                        self.authState = .error(String(localized: "Last.fm authorization was denied or expired."))
+                        return
+                    }
+                    continue
+                }
 
                 guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                     continue
@@ -385,6 +396,16 @@ final class LastFMService: ScrobbleServiceProtocol {
 
         guard let response = httpResponse as? HTTPURLResponse else {
             throw ScrobbleError.invalidResponse("Non-HTTP response")
+        }
+
+        if response.statusCode == 401 || response.statusCode == 403 {
+            throw ScrobbleError.sessionExpired
+        }
+        if response.statusCode == 429 {
+            throw ScrobbleError.rateLimited(retryAfter: nil)
+        }
+        guard (200 ... 299).contains(response.statusCode) else {
+            throw ScrobbleError.invalidResponse("HTTP \(response.statusCode)")
         }
 
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {

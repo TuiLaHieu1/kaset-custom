@@ -81,12 +81,13 @@ final class YouTubeWatchWebView {
         self.logger.info("Creating YouTube watch WebView")
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
 
-        self.coordinator = Coordinator(playerService: playerService)
+        let coordinator = Coordinator(playerService: playerService)
+        self.coordinator = coordinator
 
         let configuration = webKitManager.createWebViewConfiguration(
             websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
         )
-        configuration.userContentController.add(self.coordinator!, name: WebMessageHandler.youtubePlayer)
+        configuration.userContentController.add(coordinator, name: WebMessageHandler.youtubePlayer)
         self.installUserScripts(
             on: configuration.userContentController,
             targetVolume: playerService.volume,

@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Reference to the PlayerService for dock menu actions.
     /// Set by KasetApp after initialization.
     weak var playerService: PlayerService?
+    weak var youtubePlayerService: YouTubePlayerService?
+    weak var playbackArbiter: PlaybackArbiter?
     weak var scrobblingCoordinator: ScrobblingCoordinator?
 
     /// URLs received before the SwiftUI scene is ready to observe deep links.
@@ -107,6 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         playbackArbiter: PlaybackArbiter
     ) {
         guard self.playbackKeyboardMonitor == nil else { return }
+        self.playerService = playerService
+        self.youtubePlayerService = youtubePlayerService
+        self.playbackArbiter = playbackArbiter
         self.playbackKeyboardMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak playerService, weak youtubePlayerService, weak playbackArbiter] event in
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if modifiers == .command {
@@ -120,9 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if playbackArbiter?.routesMediaKeysToVideo == true, let youtubePlayerService {
                         youtubePlayerService.volume = min(1.0, max(0.0, youtubePlayerService.volume + delta))
                     } else if let playerService {
-                        Task { @MainActor in
-                            await playerService.setVolume(min(1.0, max(0.0, playerService.volume + delta)))
-                        }
+                        playerService.setVolumeImmediately(min(1.0, max(0.0, playerService.volume + delta)))
                     }
                     return nil
                 }
@@ -172,10 +175,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func systemWillSleep(_: Notification) {
         // Remember playback state and pause before sleep
-        self.wasPlayingBeforeSleep = self.playerService?.isPlaying ?? false
-        if self.wasPlayingBeforeSleep {
-            DiagnosticsLogger.player.info("System going to sleep, pausing playback")
-            SingletonPlayerWebView.shared.pause()
+        let musicPlaying = self.playerService?.isPlaying ?? false
+        let videoPlaying = self.youtubePlayerService?.isPlaying ?? false
+        self.wasPlayingBeforeSleep = musicPlaying || videoPlaying
+        if musicPlaying {
+            DiagnosticsLogger.player.info("System going to sleep, pausing music playback")
+            if let playerService {
+                Task { @MainActor in
+                    await playerService.pause()
+                }
+            } else {
+                SingletonPlayerWebView.shared.pause()
+            }
+        }
+        if videoPlaying {
+            DiagnosticsLogger.player.info("System going to sleep, pausing YouTube playback")
+            self.youtubePlayerService?.pause()
         }
     }
 
@@ -291,6 +306,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dockMenuPlayPause() {
+        if self.playbackArbiter?.routesMediaKeysToVideo == true, let youtubePlayerService {
+            youtubePlayerService.playPause()
+            return
+        }
         guard let playerService else {
             // Fallback to direct WebView control if PlayerService not available
             SingletonPlayerWebView.shared.playPause()
@@ -302,6 +321,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dockMenuNext() {
+        if self.playbackArbiter?.routesMediaKeysToVideo == true, let youtubePlayerService {
+            Task {
+                await youtubePlayerService.skipForward()
+            }
+            return
+        }
         guard let playerService else {
             // Fallback to direct WebView control if PlayerService not available
             SingletonPlayerWebView.shared.next()
@@ -313,6 +338,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dockMenuPrevious() {
+        if self.playbackArbiter?.routesMediaKeysToVideo == true, let youtubePlayerService {
+            youtubePlayerService.skipBackward()
+            return
+        }
         guard let playerService else {
             // Fallback to direct WebView control if PlayerService not available
             SingletonPlayerWebView.shared.previous()

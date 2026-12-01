@@ -52,6 +52,7 @@ struct YouTubeShortsView: View {
             // not in the new pager.
             self.currentShortId = nil
             await self.viewModel.load()
+            guard !Task.isCancelled else { return }
             // Autoplay the first short on entry.
             if self.currentShortId == nil, let first = self.viewModel.shorts.first {
                 self.currentShortId = first.videoId

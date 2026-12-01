@@ -55,7 +55,7 @@ extension SingletonPlayerWebView {
 
     /// Waits for the WebView's superview to have valid (non-zero) bounds, then injects CSS.
     func waitForValidBoundsAndInject(attempts: Int = 0) {
-        guard let webView else { return }
+        guard self.displayMode == .video, let webView else { return }
 
         let maxAttempts = 20 // 2 seconds max (20 * 100ms)
         if let superview = webView.superview, superview.bounds.width > 0, superview.bounds.height > 0 {
@@ -80,7 +80,7 @@ extension SingletonPlayerWebView {
     /// Injects CSS to hide YouTube Music UI and show only the video.
     /// Called when entering video mode or when page reloads while in video mode.
     func injectVideoModeCSS() {
-        guard let webView else { return }
+        guard self.displayMode == .video, let webView else { return }
 
         // First, let's debug what's in the DOM
         let debugScript = """
@@ -207,7 +207,7 @@ extension SingletonPlayerWebView {
 
     /// Actually injects the CSS styles for video mode.
     func injectVideoModeStyles() {
-        guard let webView else { return }
+        guard self.displayMode == .video, let webView else { return }
 
         // Use superview frame since that's the actual container size
         _ = webView.superview?.frame ?? .zero

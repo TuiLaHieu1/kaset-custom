@@ -34,10 +34,30 @@ struct QueueView: View {
     // MARK: - Header
 
     private var headerView: some View {
-        HStack {
-            Text(String(localized: "Up Next"))
-                .font(.headline)
-                .foregroundStyle(.primary)
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                Button {
+                    self.playerService.showLyrics = true
+                } label: {
+                    Text(String(localized: "Lyrics"))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Text(String(localized: "Up Next"))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(.quaternary.opacity(0.65), in: Capsule())
+                    .accessibilityAddTraits(.isSelected)
+            }
+            .padding(2)
+            .background(.quaternary.opacity(0.3), in: Capsule())
 
             Spacer()
 
@@ -53,6 +73,19 @@ struct QueueView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(AccessibilityID.Queue.clearButton)
             }
+
+            Button {
+                self.playerService.toggleQueueDisplayMode()
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "Edit Queue"))
+            .accessibilityLabel(String(localized: "Edit Queue"))
 
             Button {
                 self.playerService.showQueue = false

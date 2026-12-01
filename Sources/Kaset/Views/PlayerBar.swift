@@ -317,8 +317,11 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     private var progressSection: some View {
         Group {
             if case let .error(message) = playerService.state {
-                self.errorView(message: message)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 3) {
+                    self.progressActionButtons
+                    self.errorView(message: message)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if self.playerService.isShowingAd {
                 VStack(spacing: 4) {
                     self.progressActionButtons

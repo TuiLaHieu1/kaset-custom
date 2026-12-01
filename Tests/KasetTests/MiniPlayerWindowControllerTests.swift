@@ -95,7 +95,7 @@ struct MiniPlayerWindowControllerTests {
         let compactDefault = MiniPlayerWindowController.defaultContentSize(for: .compact)
 
         #expect(compactMin.width == 290)
-        #expect(compactMin.height == 130)
+        #expect(compactMin.height == 166)
         #expect(compactMax.width == 500)
         #expect(compactMax.height == 260)
         #expect(compactDefault.width == 320)

@@ -9,6 +9,50 @@ import Security
 final class KeychainCredentialStore {
     private let servicePrefix: String
 
+    #if DEBUG
+        private static var usesDebugFileStorage: Bool {
+            ProcessInfo.processInfo.environment["KASET_DEBUG_COOKIE_STORAGE"] != "keychain"
+        }
+
+        private var debugCredentialsFileURL: URL? {
+            guard let appSupport = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            ).first else {
+                return nil
+            }
+            let dir = appSupport.appendingPathComponent("Kaset", isDirectory: true)
+            let sanitizedPrefix = self.servicePrefix.replacingOccurrences(of: "/", with: "_")
+            return dir.appendingPathComponent("scrobbling-\(sanitizedPrefix).json")
+        }
+
+        private func loadDebugStore() -> [String: String] {
+            guard let url = self.debugCredentialsFileURL,
+                  let data = try? Data(contentsOf: url),
+                  let dict = try? JSONDecoder().decode([String: String].self, from: data)
+            else {
+                return [:]
+            }
+            return dict
+        }
+
+        private func writeDebugStore(_ dict: [String: String]) throws {
+            guard let url = self.debugCredentialsFileURL else {
+                throw KeychainError.encodingFailed
+            }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            if dict.isEmpty {
+                try? FileManager.default.removeItem(at: url)
+            } else {
+                let data = try JSONEncoder().encode(dict)
+                try data.write(to: url, options: .atomic)
+            }
+        }
+    #endif
+
     /// Creates a credential store with the given service prefix.
     /// - Parameter servicePrefix: Prefix for Keychain entries (default: "com.sertacozercan.Kaset").
     init(servicePrefix: String = "com.sertacozercan.Kaset") {
@@ -46,6 +90,15 @@ final class KeychainCredentialStore {
     // MARK: - Private Helpers
 
     private func save(key: String, value: String) throws {
+        #if DEBUG
+            if Self.usesDebugFileStorage {
+                var store = self.loadDebugStore()
+                store[key] = value
+                try self.writeDebugStore(store)
+                return
+            }
+        #endif
+
         guard let data = value.data(using: .utf8) else {
             throw KeychainError.encodingFailed
         }
@@ -82,6 +135,12 @@ final class KeychainCredentialStore {
     }
 
     private func get(key: String) -> String? {
+        #if DEBUG
+            if Self.usesDebugFileStorage {
+                return self.loadDebugStore()[key]
+            }
+        #endif
+
         let account = "\(self.servicePrefix).\(key)"
 
         let query: [String: Any] = [
@@ -106,6 +165,15 @@ final class KeychainCredentialStore {
     }
 
     private func delete(key: String) {
+        #if DEBUG
+            if Self.usesDebugFileStorage {
+                var store = self.loadDebugStore()
+                store.removeValue(forKey: key)
+                try? self.writeDebugStore(store)
+                return
+            }
+        #endif
+
         let account = "\(self.servicePrefix).\(key)"
 
         let query: [String: Any] = [

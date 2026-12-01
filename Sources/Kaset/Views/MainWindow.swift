@@ -358,8 +358,8 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             .onChange(of: self.homeRefreshRequestID) { _, _ in
                 Task { await self.refreshActiveHome() }
             }
-            .onChange(of: self.usesLegacyMacOS15UI) { _, usesLegacyUI in
-                if usesLegacyUI {
+            .onChange(of: self.supportsCommandBarUI) { _, supported in
+                if !supported {
                     self.isCommandBarPresented = false
                     self.showCommandBar.wrappedValue = false
                 }

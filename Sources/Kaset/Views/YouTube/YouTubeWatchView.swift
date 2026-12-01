@@ -68,17 +68,11 @@ struct YouTubeWatchView: View {
                             self.isVideoControlsRegionOnScreen = isVisible
                         }
 
-                    // Below the video: title/metadata + chapters/comments down the
-                    // left, the related rail down the right with responsive width.
+                    // Below the video: title/metadata + comments down the
+                    // left, the related/chapters rail down the right with responsive width.
                     HStack(alignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 16) {
                             self.metadataSection
-
-                            if !self.viewModel.data.chapters.isEmpty {
-                                Divider()
-
-                                self.chaptersSection
-                            }
 
                             Divider()
 
@@ -93,6 +87,8 @@ struct YouTubeWatchView: View {
                 .padding(.vertical, 20)
                 .detailScrollContentInset()
             }
+            .disabled(self.viewModel.ask.isExpanded)
+            .accessibilityHidden(self.viewModel.ask.isExpanded)
         }
         // Leaf-isolated ambient backdrop: reads `youtubePlayer.progress` only inside
         // its own leaf view so 4–10 Hz playback ticks never invalidate `YouTubeWatchView.body`.
@@ -347,32 +343,39 @@ struct YouTubeWatchView: View {
     }
 
     private var watchActionPills: some View {
-        HStack(spacing: 8) {
+        let isCurrentVideo = self.youtubePlayer.currentVideo?.videoId == self.video.videoId
+        return HStack(spacing: 8) {
             if self.hasPersonalAccount {
                 HStack(spacing: 2) {
                     Button {
                         Task { await self.youtubePlayer.toggleLike() }
                     } label: {
-                        Image(systemName: self.youtubePlayer.currentRating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
+                        Image(systemName: isCurrentVideo && self.youtubePlayer.currentRating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
                             .font(.system(size: 13))
-                            .foregroundStyle(self.youtubePlayer.currentRating == .like ? Self.brandAccent : .primary)
+                            .foregroundStyle(isCurrentVideo && self.youtubePlayer.currentRating == .like ? Self.brandAccent : .primary)
                             .frame(width: 30, height: 30)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .disabled(!isCurrentVideo)
                     .help(String(localized: "Like"))
+                    .accessibilityLabel(String(localized: "Like"))
 
                     Divider().frame(height: 14)
 
                     Button {
                         Task { await self.youtubePlayer.toggleDislike() }
                     } label: {
-                        Image(systemName: self.youtubePlayer.currentRating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                        Image(systemName: isCurrentVideo && self.youtubePlayer.currentRating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                             .font(.system(size: 13))
-                            .foregroundStyle(self.youtubePlayer.currentRating == .dislike ? Self.brandAccent : .primary)
+                            .foregroundStyle(isCurrentVideo && self.youtubePlayer.currentRating == .dislike ? Self.brandAccent : .primary)
                             .frame(width: 30, height: 30)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .disabled(!isCurrentVideo)
                     .help(String(localized: "Dislike"))
+                    .accessibilityLabel(String(localized: "Dislike"))
                 }
                 .padding(.horizontal, 4)
                 .background(.quaternary.opacity(0.45), in: Capsule())
@@ -380,17 +383,19 @@ struct YouTubeWatchView: View {
                 Button {
                     Task { await self.youtubePlayer.toggleWatchLater() }
                 } label: {
-                    Image(systemName: self.youtubePlayer.isInWatchLater ? "clock.fill" : "clock")
+                    Image(systemName: isCurrentVideo && self.youtubePlayer.isInWatchLater ? "clock.fill" : "clock")
                         .font(.system(size: 13))
-                        .foregroundStyle(self.youtubePlayer.isInWatchLater ? Self.brandAccent : .primary)
+                        .foregroundStyle(isCurrentVideo && self.youtubePlayer.isInWatchLater ? Self.brandAccent : .primary)
                         .frame(width: 30, height: 30)
                         .background(.quaternary.opacity(0.45), in: Circle())
                 }
                 .buttonStyle(.plain)
+                .disabled(!isCurrentVideo)
                 .help(String(localized: "Add to Watch Later"))
+                .accessibilityLabel(String(localized: "Add to Watch Later"))
             }
 
-            if self.youtubePlayer.currentVideo?.videoId == self.video.videoId {
+            if isCurrentVideo {
                 Button {
                     guard !self.youtubePlayer.isWindowFullscreen else { return }
                     HapticService.toggle()
@@ -442,38 +447,6 @@ struct YouTubeWatchView: View {
     }
 
     // MARK: - Chapters
-
-    private var chaptersSection: some View {
-        let chapters = self.viewModel.data.chapters
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Chapters", comment: "Video chapters section header")
-                .font(.title3.bold())
-
-            CarouselShelf(
-                accessibilityLabel: String(localized: "Video chapters"),
-                pageFraction: 0.82,
-                showsControls: true,
-                controlVerticalAlignment: .center,
-                contentInset: 0
-            ) {
-                LazyHStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(chapters.enumerated()), id: \.element.id) { index, chapter in
-                        let nextStartTime = (index + 1 < chapters.count) ? chapters[index + 1].startTime : nil
-                        ChapterCardProgressLeaf(
-                            videoId: self.video.videoId,
-                            chapter: chapter,
-                            nextChapterStartTime: nextStartTime,
-                            isDisabled: !self.canSeekToChapter(chapter),
-                            onSeek: { self.seekToChapter(chapter) }
-                        )
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.YouTubeContent.chaptersSection)
-    }
 
     private func seekToChapter(_ chapter: YouTubeChapter) {
         guard self.canSeekToChapter(chapter) else { return }
@@ -529,6 +502,7 @@ struct YouTubeWatchView: View {
                         )
                     }
                 }
+                .accessibilityIdentifier(AccessibilityID.YouTubeContent.chaptersSection)
             } else {
                 self.relatedVideosList
             }

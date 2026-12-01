@@ -283,7 +283,7 @@ final class MiniPlayerWindowController {
     static func minContentSize(for panel: PlayerService.MiniPlayerPanel) -> NSSize {
         switch panel {
         case .compact:
-            NSSize(width: 290, height: 130)
+            NSSize(width: 290, height: 166)
         case .expanded:
             NSSize(width: 260, height: 260)
         case .lyrics:

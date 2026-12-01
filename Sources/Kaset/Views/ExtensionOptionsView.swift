@@ -41,7 +41,9 @@ struct ExtensionOptionsView: NSViewRepresentable {
         config.userContentController.add(context.coordinator, name: WebMessageHandler.optionsDebug)
 
         let webView = WKWebView(frame: .zero, configuration: config)
-        webView.isInspectable = true
+        #if DEBUG
+            webView.isInspectable = true
+        #endif
 
         webView.navigationDelegate = context.coordinator
         webView.load(URLRequest(url: self.page.url))
